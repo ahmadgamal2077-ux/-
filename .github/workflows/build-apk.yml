@@ -1,0 +1,63 @@
+name: Build Athar Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    name: Verify source and build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Restore Android source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat source-archive/athar-source-min.tar.gz.b64.part-* | base64 --decode > /tmp/athar-source.tar.gz
+          gzip -t /tmp/athar-source.tar.gz
+          tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
+          test -f athar_android/settings.gradle.kts
+          test -f athar_android/app/build.gradle.kts
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Verify source and build APK
+        working-directory: athar_android
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_source.py
+          gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: athar-debug-apk
+          path: athar_android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
