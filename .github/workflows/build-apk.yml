@@ -96,15 +96,18 @@ jobs:
           profile: pixel_7_pro
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: athar_android
           script: |
             set -euo pipefail
-            APK="$GITHUB_WORKSPACE/athar_android/app/build/outputs/apk/debug/app-debug.apk"
-            mkdir -p "$GITHUB_WORKSPACE/apk-diagnostics"
-            adb install -r "$APK" | tee "$GITHUB_WORKSPACE/apk-diagnostics/emulator-install.txt"
+            APK="$PWD/app/build/outputs/apk/debug/app-debug.apk"
+            DIAG="../apk-diagnostics"
+            test -s "$APK"
+            mkdir -p "$DIAG"
             PACKAGE="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
             test -n "$PACKAGE"
-            adb shell monkey -p "$PACKAGE" 1 | tee "$GITHUB_WORKSPACE/apk-diagnostics/emulator-launch.txt"
-            echo "Android 13 emulator install and launch passed for $PACKAGE" | tee -a "$GITHUB_WORKSPACE/apk-diagnostics/emulator-install.txt"
+            adb install -r "$APK" | tee "$DIAG/emulator-install.txt"
+            adb shell monkey -p "$PACKAGE" 1 | tee "$DIAG/emulator-launch.txt"
+            echo "Android 13 emulator install and launch passed for $PACKAGE" | tee -a "$DIAG/emulator-install.txt"
 
       - name: Upload debug APK and diagnostics
         if: always()
