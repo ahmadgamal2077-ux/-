@@ -21,7 +21,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat source-archive/athar-source-min.tar.gz.b64.part-* | base64 --decode > /tmp/athar-source.tar.gz
+          cat source-archive/athar-source-v2.part-* | base64 --decode > /tmp/athar-source.tar.gz
           gzip -t /tmp/athar-source.tar.gz
           tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
           test -f athar_android/settings.gradle.kts
@@ -44,7 +44,7 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses || true
