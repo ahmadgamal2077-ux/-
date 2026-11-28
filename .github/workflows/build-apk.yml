@@ -96,11 +96,10 @@ jobs:
           profile: pixel_7_pro
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          working-directory: athar_android
           script: |
             set -euo pipefail
-            APK="$PWD/app/build/outputs/apk/debug/app-debug.apk"
-            DIAG="../apk-diagnostics"
+            APK="${{ github.workspace }}/athar_android/app/build/outputs/apk/debug/app-debug.apk"
+            DIAG="${{ github.workspace }}/apk-diagnostics"
             test -s "$APK"
             mkdir -p "$DIAG"
             PACKAGE="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
