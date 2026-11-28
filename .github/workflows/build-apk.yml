@@ -59,10 +59,60 @@ jobs:
           python3 scripts/verify_source.py
           gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
 
-      - name: Upload debug APK
+      - name: Inspect APK manifest, alignment, and signing
+        working-directory: athar_android
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$GITHUB_WORKSPACE/athar_android/app/build/outputs/apk/debug/app-debug.apk"
+          TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          mkdir -p "$GITHUB_WORKSPACE/apk-diagnostics"
+          "$TOOLS/aapt" dump badging "$APK" | tee "$GITHUB_WORKSPACE/apk-diagnostics/badging.txt"
+          "$TOOLS/aapt" dump permissions "$APK" | tee "$GITHUB_WORKSPACE/apk-diagnostics/permissions.txt"
+          "$TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml > "$GITHUB_WORKSPACE/apk-diagnostics/manifest-tree.txt"
+          "$TOOLS/zipalign" -c -v 4 "$APK" | tee "$GITHUB_WORKSPACE/apk-diagnostics/zipalign.txt"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee "$GITHUB_WORKSPACE/apk-diagnostics/signature.txt"
+          sha256sum "$APK" | tee "$GITHUB_WORKSPACE/apk-diagnostics/sha256.txt"
+          {
+            echo "## APK diagnostics"
+            cat "$GITHUB_WORKSPACE/apk-diagnostics/badging.txt"
+            cat "$GITHUB_WORKSPACE/apk-diagnostics/signature.txt"
+            cat "$GITHUB_WORKSPACE/apk-diagnostics/zipalign.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test APK install and launch on Android 13 (API 33)
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-33" "emulator" "system-images;android-33;google_apis;x86_64"
+          echo no | avdmanager create avd --force -n athar-api33 -k "system-images;android-33;google_apis;x86_64" --device pixel_2
+          EXTRA_ACCEL=()
+          if [[ ! -e /dev/kvm ]]; then EXTRA_ACCEL=(-no-accel); fi
+          "$ANDROID_HOME/emulator/emulator" -avd athar-api33 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect "${EXTRA_ACCEL[@]}" > /tmp/athar-emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          cleanup() { kill "$EMULATOR_PID" 2>/dev/null || true; }
+          trap cleanup EXIT
+          adb wait-for-device
+          for attempt in $(seq 1 120); do
+            BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            [[ "$BOOTED" == "1" ]] && break
+            sleep 3
+          done
+          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == "1" ]]
+          APK="$GITHUB_WORKSPACE/athar_android/app/build/outputs/apk/debug/app-debug.apk"
+          adb install -r "$APK" | tee "$GITHUB_WORKSPACE/apk-diagnostics/emulator-install.txt"
+          PACKAGE="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+          test -n "$PACKAGE"
+          adb shell monkey -p "$PACKAGE" 1 | tee "$GITHUB_WORKSPACE/apk-diagnostics/emulator-launch.txt"
+          echo "Android 13 emulator install and launch passed for $PACKAGE" | tee -a "$GITHUB_WORKSPACE/apk-diagnostics/emulator-install.txt"
+
+      - name: Upload debug APK and diagnostics
         uses: actions/upload-artifact@v4
         with:
           name: athar-debug-apk
-          path: athar_android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            athar_android/app/build/outputs/apk/debug/app-debug.apk
+            apk-diagnostics/
           if-no-files-found: error
           retention-days: 14
