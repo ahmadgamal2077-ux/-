@@ -24,6 +24,9 @@ jobs:
           cat source-archive/athar-source-v2.part-* | base64 --decode > /tmp/athar-source.tar.gz
           gzip -t /tmp/athar-source.tar.gz
           tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
+          cat source-overlay/athar-overlay-v3.part-* | base64 --decode > /tmp/athar-overlay.tar.gz
+          gzip -t /tmp/athar-overlay.tar.gz
+          tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
           test -f athar_android/settings.gradle.kts
           test -f athar_android/app/build.gradle.kts
 
@@ -44,7 +47,7 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
 
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses || true
