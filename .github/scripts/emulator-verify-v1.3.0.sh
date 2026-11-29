@@ -111,6 +111,7 @@ PYASSERT
 # Phase 2: apply only the direct 1.1.0 → 1.3.0 patch. No 1.2.0 overlay or intermediate APK.
 base64 --decode "$WORKSPACE/.github/scripts/apply-athar-1.3.0-from-1.1.0.py.gz.b64" | gzip -dc > /tmp/apply-athar-1.3.0-from-1.1.0.py
 python3 /tmp/apply-athar-1.3.0-from-1.1.0.py
+python3 "$WORKSPACE/.github/scripts/fix-athar-section-reset-signature.py" "$ATHAR/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt"
 python3 "$V130_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
 
 (
