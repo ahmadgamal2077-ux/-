@@ -30,6 +30,28 @@ jobs:
           test -f athar_android/settings.gradle.kts
           test -f athar_android/app/build.gradle.kts
 
+      - name: Inspect restored Android source configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## Restored Android source configuration"
+            echo '### Manifest and build configuration hits'
+            grep -RInE 'debuggable|minSdk|targetSdk|extractNativeLibs|testOnly|applicationId|abiFilters|splits' athar_android/app/src athar_android/app/build.gradle.kts athar_android/build.gradle.kts athar_android/gradle.properties 2>/dev/null || true
+            echo '### Main AndroidManifest.xml'
+            for f in $(find athar_android/app/src -name AndroidManifest.xml -type f | sort); do
+              echo "#### $f"
+              sed -n '1,220p' "$f"
+            done
+            echo '### app/build.gradle.kts'
+            sed -n '1,260p' athar_android/app/build.gradle.kts
+            echo '### project configuration files'
+            for f in athar_android/gradle.properties athar_android/settings.gradle.kts athar_android/build.gradle.kts; do
+              if [ -f "$f" ]; then echo "#### $f"; sed -n '1,220p' "$f"; fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          tar -czf /tmp/athar-source-inspection.tar.gz athar_android
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -126,6 +148,15 @@ jobs:
             adb install -r "${{ github.workspace }}/apk-diagnostics/athar-release.apk" | tee "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
             adb shell monkey -p com.ahmad.athar 1 | tee "${{ github.workspace }}/apk-diagnostics/emulator-launch-release.txt"
             echo "Android 13 emulator installed and launched the RELEASE variant for com.ahmad.athar" | tee -a "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
+
+      - name: Upload restored Android source for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: athar-source-inspection
+          path: /tmp/athar-source-inspection.tar.gz
+          if-no-files-found: warn
+          retention-days: 3
 
       - name: Upload debug APK and diagnostics
         if: always()
