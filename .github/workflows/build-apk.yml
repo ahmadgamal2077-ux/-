@@ -114,9 +114,10 @@ jobs:
           test -n "$UNSIGNED_APK"
           test -s "$HOME/.android/debug.keystore"
           "$TOOLS/zipalign" -f -v 4 "$UNSIGNED_APK" "$RELEASE_DIR/athar-release-aligned.apk"
-          "$TOOLS/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$RELEASE_DIR/athar-release.apk" "$RELEASE_DIR/athar-release-aligned.apk"
+          "$TOOLS/apksigner" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$RELEASE_DIR/athar-release.apk" "$RELEASE_DIR/athar-release-aligned.apk"
           "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 33 "$RELEASE_DIR/athar-release.apk" | tee "$RELEASE_DIR/release-signature.txt"
           "$TOOLS/aapt" dump badging "$RELEASE_DIR/athar-release.apk" | tee "$RELEASE_DIR/release-badging.txt"
+          "$TOOLS/aapt" dump xmltree "$RELEASE_DIR/athar-release.apk" AndroidManifest.xml | tee "$RELEASE_DIR/release-manifest-tree.txt"
           sha256sum "$RELEASE_DIR/athar-release.apk" | tee "$RELEASE_DIR/release-sha256.txt"
           {
             echo "## Release APK"
@@ -145,7 +146,7 @@ jobs:
           script: |
             test -s "${{ github.workspace }}/athar_android/app/build/outputs/apk/debug/app-debug.apk"
             mkdir -p "${{ github.workspace }}/apk-diagnostics"
-            adb install -r "${{ github.workspace }}/apk-diagnostics/athar-release.apk" | tee "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
+            adb install --no-incremental -r "${{ github.workspace }}/apk-diagnostics/athar-release.apk" | tee "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
             adb shell monkey -p com.ahmad.athar 1 | tee "${{ github.workspace }}/apk-diagnostics/emulator-launch-release.txt"
             echo "Android 13 emulator installed and launched the RELEASE variant for com.ahmad.athar" | tee -a "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
 
