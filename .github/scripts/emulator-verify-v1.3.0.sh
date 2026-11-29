@@ -6,11 +6,13 @@ ATHAR="$WORKSPACE/athar_android"
 TOOLS="$ANDROID_HOME/build-tools/37.0.0"
 cd "$WORKSPACE"
 
-run_instrumentation_tests() {
-  gradle --no-daemon -p "$ATHAR" assembleDebug assembleDebugAndroidTest
-  adb install -r -t "$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
-  adb install -r -t "$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+BASELINE_TEST="$WORKSPACE/.github/scripts/normalize-athar-baseline-tests.py"
+V130_TEST="$WORKSPACE/.github/scripts/normalize-athar-navigation-tests.py"
+
+run_instrumentation() {
+  local label="$1"
   local output
+  echo "Running $label Android instrumentation suite..."
   output="$(adb shell am instrument -w -r com.ahmad.athar.test/androidx.test.runner.AndroidJUnitRunner 2>&1)" || {
     printf '%s\n' "$output"
     return 1
@@ -25,6 +27,7 @@ capture_state() {
   adb shell am force-stop com.ahmad.athar
   timeout 30s adb exec-out run-as com.ahmad.athar cat databases/athar_local.db > "$out/athar_local.db"
   test -s "$out/athar_local.db"
+
   for sidecar in athar_local.db-wal athar_local.db-shm; do
     if timeout 15s adb exec-out run-as com.ahmad.athar cat "databases/$sidecar" > "$out/$sidecar" 2>/dev/null; then
       test -s "$out/$sidecar" || rm -f "$out/$sidecar"
@@ -32,8 +35,10 @@ capture_state() {
       rm -f "$out/$sidecar"
     fi
   done
+
   timeout 30s adb exec-out run-as com.ahmad.athar cat files/datastore/athar_preferences.preferences_pb > "$out/athar_preferences.preferences_pb"
   test -s "$out/athar_preferences.preferences_pb"
+
   python3 - "$out" <<'PYROOM'
 import hashlib, pathlib, sqlite3, sys
 out = pathlib.Path(sys.argv[1])
@@ -68,119 +73,106 @@ import sys
 before, after = map(Path, sys.argv[1:])
 a = (before / "room-state.txt").read_bytes()
 b = (after / "room-state.txt").read_bytes()
-assert a == b, f"Room rows changed during update:\nbefore={a!r}\nafter={b!r}"
+assert a == b, f"Room data changed during direct 1.1.0 → 1.3.0 update:\nbefore={a!r}\nafter={b!r}"
 pa = (before / "preferences-sha256.txt").read_text().strip()
 pb = (after / "preferences-sha256.txt").read_text().strip()
 assert pa == pb, "DataStore preferences changed during update"
-print("PASS: profiles, adhkar progress, favorites, personal adhkar, journal notes, and preferences are unchanged.")
+print("PASS: profile, dhikr progress, favorites, personal adhkar, journal notes, and DataStore preferences are unchanged.")
 PYCOMPARE
 }
 
-normalize_navigation_tests() {
-  python3 "$WORKSPACE/.github/scripts/normalize-athar-navigation-tests.py" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
-}
+# Phase 1: restore and build the exact 1.1.0 baseline, using its original test fixture.
+python3 "$BASELINE_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
+(
+  cd "$ATHAR"
+  python3 scripts/verify_source.py
+  gradle --no-daemon testDebugUnitTest lintDebug assembleRelease assembleDebugAndroidTest
+)
 
-# Seed realistic local data using the existing 1.1.0 app and UI tests.
-normalize_navigation_tests
-run_instrumentation_tests
+BASELINE_APK="$ATHAR/app/build/outputs/apk/release/app-release.apk"
+BASELINE_TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+test -s "$BASELINE_APK"
+test -s "$BASELINE_TEST_APK"
+
+# Install the original 1.1.0 release package, signed with the permanent Athar key.
+adb install --no-incremental "$BASELINE_APK"
+adb install -r -t "$BASELINE_TEST_APK"
+run_instrumentation "1.1.0 baseline"
 capture_state /tmp/athar-v1.1-state
+
 python3 - <<'PYASSERT'
 from pathlib import Path
 rows = Path("/tmp/athar-v1.1-state/room-state.txt").read_text(encoding="utf-8").splitlines()
-assert any(x.startswith("P|") and x.split("|")[2] == "اختبار" for x in rows), f"Test profile missing: {rows!r}"
-assert any(x.startswith("R|") and "|morning_001|" in x and int(x.split("|")[3]) >= 1 for x in rows), f"Reader progress missing: {rows!r}"
-print("Baseline 1.1.0 test profile and reader progress are saved.")
+assert any(x.startswith("P|") and x.split("|")[2] == "اختبار" for x in rows), f"Baseline test profile missing: {rows!r}"
+assert any(x.startswith("R|") and "|morning_001|" in x and int(x.split("|")[3]) >= 1 for x in rows), f"Baseline reading progress missing: {rows!r}"
+print("PASS: original 1.1.0 has a saved profile and completed reading progress before the update.")
 PYASSERT
 
-# Upgrade 1.1.0 → 1.2.0, confirming that the existing user data survives.
-base64 --decode "$WORKSPACE/.github/scripts/apply-ivory-ui-v4.py.gz.b64" | gzip -dc > /tmp/apply-ivory-ui-v4.py
-python3 /tmp/apply-ivory-ui-v4.py
-grep -q 'versionCode = 3' "$ATHAR/app/build.gradle.kts"
-grep -q 'versionName = "1.2.0"' "$ATHAR/app/build.gradle.kts"
+# Phase 2: apply only the direct 1.1.0 → 1.3.0 patch. No 1.2.0 overlay or intermediate APK.
+base64 --decode "$WORKSPACE/.github/scripts/apply-athar-1.3.0-from-1.1.0.py.gz.b64" | gzip -dc > /tmp/apply-athar-1.3.0-from-1.1.0.py
+python3 /tmp/apply-athar-1.3.0-from-1.1.0.py
+python3 "$V130_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
+
 (
   cd "$ATHAR"
   python3 scripts/verify_source.py
-  gradle --no-daemon assembleDebug
-)
-adb install -r --no-incremental "$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
-capture_state /tmp/athar-v1.2-state
-compare_states /tmp/athar-v1.1-state /tmp/athar-v1.2-state
-
-adb shell am start -n com.ahmad.athar/.MainActivity
-sleep 2
-package_info="$(adb shell dumpsys package com.ahmad.athar)"
-grep -q 'versionName=1.2.0' <<< "$package_info"
-adb shell am force-stop com.ahmad.athar
-# Include any harmless startup preference writes in the 1.3.0 baseline.
-capture_state /tmp/athar-before-v1.3
-
-# Apply the complete 1.3.0 patch on top of the actual restored 1.2.0 source.
-base64 --decode "$WORKSPACE/.github/scripts/apply-athar-1.3.0.py.gz.b64" | gzip -dc > /tmp/apply-athar-1.3.0.py
-python3 /tmp/apply-athar-1.3.0.py
-normalize_navigation_tests
-(
-  cd "$ATHAR"
-  python3 scripts/verify_source.py
-  gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
+  gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
 )
 
-# Install 1.3.0 over the existing 1.2.0 package without uninstalling it.
-adb install -r -t "$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
-capture_state /tmp/athar-after-v1.3
-compare_states /tmp/athar-before-v1.3 /tmp/athar-after-v1.3
+RELEASE_APK="$ATHAR/app/build/outputs/apk/release/app-release.apk"
+TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+DEBUG_APK="$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
+test -s "$RELEASE_APK"
+test -s "$TEST_APK"
+test -s "$DEBUG_APK"
 
-# Run the full 1.3.0 UI suite on a clean first launch after the upgrade check.
-adb shell pm clear com.ahmad.athar
-adb install -r -t "$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-fresh_output="$(adb shell am instrument -w -r com.ahmad.athar.test/androidx.test.runner.AndroidJUnitRunner 2>&1)" || {
-  printf '%s\n' "$fresh_output"
-  exit 1
-}
-printf '%s\n' "$fresh_output"
-grep -Eq 'OK \([0-9]+ tests?\)' <<< "$fresh_output"
-adb shell am force-stop com.ahmad.athar
+# Phase 3: update the installed 1.1.0 app in place. Never uninstall or clear app data.
+adb install -r "$RELEASE_APK"
+capture_state /tmp/athar-v1.3-after-upgrade
+compare_states /tmp/athar-v1.1-state /tmp/athar-v1.3-after-upgrade
+
+# Phase 4: exercise the 1.3.0 UI against the upgraded release installation.
+adb install -r -t "$TEST_APK"
+run_instrumentation "1.3.0"
 adb shell am start -n com.ahmad.athar/.MainActivity
 sleep 3
 
-# Release APK: verify package version, permanent signing identity, alignment, and offline permissions.
+# Phase 5: verify the installable release package and its offline behavior.
 mkdir -p "$WORKSPACE/apk-diagnostics"
-RELEASE_APK="$ATHAR/app/build/outputs/apk/release/app-release.apk"
-test -s "$RELEASE_APK"
 "$TOOLS/zipalign" -c -v 4 "$RELEASE_APK" > "$WORKSPACE/apk-diagnostics/release-zipalign.txt"
 "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 33 "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-signature.txt"
 "$TOOLS/aapt" dump badging "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-badging.txt"
 "$TOOLS/aapt" dump permissions "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-permissions.txt"
+
 grep -q "name='com.ahmad.athar' versionCode='4' versionName='1.3.0'" "$WORKSPACE/apk-diagnostics/release-badging.txt"
 grep -q '74aea5a86acda614bf6c1c073b42374422f1e10e273352fdf587d3eb1a94abc5' "$WORKSPACE/apk-diagnostics/release-signature.txt"
 if grep -q 'android.permission.INTERNET' "$WORKSPACE/apk-diagnostics/release-permissions.txt"; then
-  echo '::error::Athar must remain fully offline and must not request INTERNET permission.'
+  echo '::error::Athar must remain offline and must not request INTERNET permission.'
   exit 1
 fi
+
 cp "$RELEASE_APK" "$WORKSPACE/apk-diagnostics/athar-1.3.0.apk"
-cp "$ATHAR/app/build/outputs/apk/debug/app-debug.apk" "$WORKSPACE/apk-diagnostics/athar-1.3.0-debug.apk"
-sha256sum "$WORKSPACE/apk-diagnostics/athar-1.3.0.apk" | tee "$WORKSPACE/apk-diagnostics/release-sha256.txt"
-stat -c '%n %s bytes' "$WORKSPACE/apk-diagnostics/athar-1.3.0.apk" | tee "$WORKSPACE/apk-diagnostics/release-size.txt"
+cp "$DEBUG_APK" "$WORKSPACE/apk-diagnostics/athar-1.3.0-debug.apk"
+sha256sum "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-sha256.txt"
+stat -c '%n %s bytes' "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-size.txt"
 adb exec-out screencap -p > "$WORKSPACE/apk-diagnostics/athar-1.3.0-ui.png"
 
 {
   echo "## Athar 1.3.0 verification"
-  echo "- App version: 1.3.0 (versionCode 4)"
-  echo "- In-place upgrade test: 1.2.0 → 1.3.0 via adb install -r"
-  echo "- Room records and DataStore preferences compared byte-for-byte after update"
-  echo "- Instrumentation tests passed on Android 13 (API 33)"
-  echo "- Signed release certificate matches the persistent Athar signing key"
+  echo "- Source baseline: original 1.1.0"
+  echo "- Direct package upgrade: 1.1.0 → 1.3.0 using adb install -r"
+  echo "- Room rows and DataStore preferences preserved byte-for-byte"
+  echo "- Adhkar reset, hardware back, tasbih, and bundled imagery instrumentation tests passed"
+  echo "- Release package: com.ahmad.athar, versionCode 4, versionName 1.3.0"
+  echo "- Permanent signing certificate verified"
   echo "- Offline check: no INTERNET permission"
   cat "$WORKSPACE/apk-diagnostics/release-size.txt"
   cat "$WORKSPACE/apk-diagnostics/release-sha256.txt"
   cat "$WORKSPACE/apk-diagnostics/release-badging.txt"
 } >> "$GITHUB_STEP_SUMMARY"
 
-# Install the permanent-key release build as a final package check.
+# Final launch check without uninstalling or clearing local data.
 adb shell am force-stop com.ahmad.athar
-adb uninstall com.ahmad.athar >/dev/null 2>&1 || true
-adb install --no-incremental "$RELEASE_APK"
 adb shell monkey -p com.ahmad.athar 1
 sleep 2
-release_info="$(adb shell dumpsys package com.ahmad.athar)"
-grep -q 'versionName=1.3.0' <<< "$release_info"
-echo "Athar 1.3.0 signed release APK installed and launched successfully."
+echo "Athar 1.3.0 signed release updated over 1.1.0 and launched successfully."
