@@ -7,9 +7,11 @@ app_file = ROOT / "app/src/main/java/com/ahmad/athar/ui/AtharApp.kt"
 verify_file = ROOT / "scripts/verify_source.py"
 
 gradle = gradle_file.read_text(encoding="utf-8")
-gradle_new = re.sub(r"versionCode\s*=\s*1", "versionCode = 2", gradle, count=1)
+if not re.search(r"versionCode\s*=", gradle) or not re.search(r"versionName\s*=", gradle):
+    raise SystemExit("Android versionCode/versionName entries were not found")
+gradle_new = re.sub(r"versionCode\s*=\s*\d+", "versionCode = 2", gradle, count=1)
 gradle_new = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.1.0"', gradle_new, count=1)
-if gradle_new == gradle or 'versionName = "1.1.0"' not in gradle_new or "versionCode = 2" not in gradle_new:
+if 'versionName = "1.1.0"' not in gradle_new or "versionCode = 2" not in gradle_new:
     raise SystemExit("Could not update Android versionCode/versionName")
 gradle_file.write_text(gradle_new, encoding="utf-8")
 
