@@ -48,6 +48,7 @@ path.write_text(source, encoding='utf-8')
 PYTESTPATCH
 
 run_instrumentation_tests
+adb shell am force-stop com.ahmad.athar
 
 capture_state() {
   local out="$1"
@@ -66,12 +67,13 @@ UNION ALL
 SELECT 'J|' || profileId || '|' || body || '|' || updatedAt FROM journal_notes
 ORDER BY 1;
 SQL
-  adb exec-out run-as com.ahmad.athar sqlite3 -separator '|' databases/athar_local.db \
+  echo "Capturing local Room rows into $out"
+  timeout 60s adb exec-out run-as com.ahmad.athar sqlite3 -separator '|' databases/athar_local.db \
     < "$out/room-state.sql" > "$out/room-state.txt"
   tr -d '\r' < "$out/room-state.txt" > "$out/room-state.clean"
   mv "$out/room-state.clean" "$out/room-state.txt"
   test -s "$out/room-state.txt"
-  adb shell run-as com.ahmad.athar sha256sum files/datastore/athar_preferences.preferences_pb \
+  timeout 30s adb shell run-as com.ahmad.athar sha256sum files/datastore/athar_preferences.preferences_pb \
     | awk '{print $1}' > "$out/preferences-sha256.txt"
   test -s "$out/preferences-sha256.txt"
 }
