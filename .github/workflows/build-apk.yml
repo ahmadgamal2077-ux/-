@@ -181,16 +181,8 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            if ! (cd athar_android && gradle --no-daemon connectedDebugAndroidTest); then
-              mkdir -p "${{ github.workspace }}/apk-diagnostics"
-              adb logcat -d > "${{ github.workspace }}/apk-diagnostics/emulator-logcat-on-test-failure.txt" || true
-              exit 1
-            fi
-            adb uninstall com.ahmad.athar || true
-            test -s "${{ github.workspace }}/apk-diagnostics/athar-release.apk"
-            adb install --no-incremental -r "${{ github.workspace }}/apk-diagnostics/athar-release.apk" | tee "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
-            adb shell monkey -p com.ahmad.athar 1 | tee "${{ github.workspace }}/apk-diagnostics/emulator-launch-release.txt"
-            echo "Android 13 emulator installed and launched the RELEASE variant for com.ahmad.athar" | tee -a "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
+            cd athar_android && gradle --no-daemon connectedDebugAndroidTest && test -s "${{ github.workspace }}/apk-diagnostics/athar-release.apk" && adb install --no-incremental "${{ github.workspace }}/apk-diagnostics/athar-release.apk" && adb shell monkey -p com.ahmad.athar 1
+
 
       - name: Upload Android test reports and emulator diagnostics
         if: always()
