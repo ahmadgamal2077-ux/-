@@ -2,7 +2,7 @@ package com.ahmad.athar
 
 import android.graphics.BitmapFactory
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,13 +30,17 @@ class AtharNavigationTest {
         }
         if (hasText("ابدأ رحلتك")) {
             composeRule.onNodeWithText("ابدأ رحلتك").performClick()
+            composeRule.waitForIdle()
             composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد") }
         }
         if (hasText("إنشاء ملف جديد")) {
             composeRule.onNodeWithText("إنشاء ملف جديد", substring = true).performClick()
+            composeRule.waitForIdle()
             composeRule.waitUntil(10_000) { hasText("اسم الملف") }
             composeRule.onNodeWithText("اسم الملف").performTextInput("اختبار")
+            composeRule.waitForIdle()
             composeRule.onNodeWithText("إنشاء", substring = false).performClick()
+            composeRule.waitForIdle()
         }
         composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") }
     }
@@ -45,12 +49,16 @@ class AtharNavigationTest {
     fun completedMorningAdhkarCanBeResetAndReadAgain() {
         ensureHome()
         composeRule.onNodeWithText("أذكار الصباح", substring = false).performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(15_000) { hasText("أذكار القسم") }
         composeRule.onNodeWithText("إعادة الورد", substring = false).performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("تأكيد الإعادة", substring = false).assertIsDisplayed()
         composeRule.onNodeWithText("تأكيد الإعادة", substring = false).performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("دعاء الصباح") }
         composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("0 / 1") && hasText("تم الذكر") }
         composeRule.onNodeWithText("0 / 1", substring = false).assertIsDisplayed()
         composeRule.onNodeWithText("تم الذكر", substring = false).assertIsDisplayed()
@@ -60,12 +68,16 @@ class AtharNavigationTest {
     fun androidBackReturnsFromReaderToSectionAndHome() {
         ensureHome()
         composeRule.onNodeWithText("أذكار الصباح", substring = false).performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(15_000) { hasText("أذكار القسم") }
         composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("التكرار") }
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("أذكار القسم") }
-        pressBack()
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("أهلًا بك في أثر") }
         composeRule.onNodeWithText("مساحات الذكر").assertIsDisplayed()
     }
@@ -74,8 +86,10 @@ class AtharNavigationTest {
     fun refinedTasbihShowsTheBundledPhotoAndCountsOffline() {
         ensureHome()
         composeRule.onNodeWithText("المسبحة", substring = false).performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("المس للتسبيح") }
         composeRule.onNodeWithText("المس للتسبيح", substring = false).performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("1") }
         composeRule.onNodeWithText("1", substring = false).assertIsDisplayed()
     }
