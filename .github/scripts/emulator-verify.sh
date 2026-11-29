@@ -11,30 +11,32 @@ adb shell am force-stop com.ahmad.athar
 capture_state() {
   local out="$1"
   mkdir -p "$out"
-  adb exec-out run-as com.ahmad.athar cat databases/athar_local.db > "$out/athar_local.db"
-  test -s "$out/athar_local.db"
-  for sidecar in athar_local.db-wal athar_local.db-shm; do
-    if adb exec-out run-as com.ahmad.athar cat "databases/$sidecar" > "$out/$sidecar" 2>/dev/null; then
-      test -s "$out/$sidecar" || rm -f "$out/$sidecar"
-    else
-      rm -f "$out/$sidecar"
-    fi
-  done
-  adb exec-out run-as com.ahmad.athar cat files/datastore/athar_preferences.preferences_pb > "$out/athar_preferences.preferences_pb"
-  test -s "$out/athar_preferences.preferences_pb"
+  # Query Room through Android's own SQLite shell. This avoids copying a live
+  # database file across adb (which can return a non-SQLite stream).
+  adb shell run-as com.ahmad.athar sqlite3 -separator '|' databases/athar_local.db \
+    "SELECT 'P|' || id || '|' || name || '|' || createdAt FROM profiles
+     UNION ALL
+     SELECT 'R|' || profileId || '|' || dhikrId || '|' || count || '|' || completed || '|' || updatedAt FROM dhikr_progress
+     UNION ALL
+     SELECT 'F|' || profileId || '|' || dhikrId FROM favorites
+     UNION ALL
+     SELECT 'A|' || id || '|' || profileId || '|' || title || '|' || text || '|' || target || '|' || createdAt FROM personal_adhkar
+     UNION ALL
+     SELECT 'J|' || profileId || '|' || body || '|' || updatedAt FROM journal_notes
+     ORDER BY 1;" | tr -d '\\r' > "$out/room-state.txt"
+  test -s "$out/room-state.txt"
+  adb shell run-as com.ahmad.athar sha256sum files/datastore/athar_preferences.preferences_pb \
+    | awk '{print $1}' > "$out/preferences-sha256.txt"
+  test -s "$out/preferences-sha256.txt"
 }
 
 capture_state /tmp/athar-before-upgrade
 python3 - <<'PY'
-import json, sqlite3
-db = sqlite3.connect('/tmp/athar-before-upgrade/athar_local.db')
-profiles = db.execute('SELECT id, name FROM profiles ORDER BY id').fetchall()
-progress = db.execute('SELECT profileId, dhikrId, count, completed FROM dhikr_progress ORDER BY profileId, dhikrId').fetchall()
-assert any(name == 'اختبار' for _, name in profiles), f'Expected test profile was not saved: {profiles!r}'
-assert any(dhikr == 'morning_001' and count >= 1 for _, dhikr, count, _ in progress), f'Expected reader progress was not saved: {progress!r}'
-with open('/tmp/athar-before-upgrade/state.json', 'w', encoding='utf-8') as file:
-    json.dump({'profiles': profiles, 'progress': progress}, file, ensure_ascii=False)
-print('Previous 1.1.0 app data captured: profile and reader progress are present.')
+from pathlib import Path
+lines = Path('/tmp/athar-before-upgrade/room-state.txt').read_text(encoding='utf-8').splitlines()
+assert any(line.startswith('P|') and line.split('|')[2] == 'اختبار' for line in lines), f'Expected test profile was not saved: {lines!r}'
+assert any(line.startswith('R|') and '|morning_001|' in line and int(line.split('|')[3]) >= 1 for line in lines), f'Expected reader progress was not saved: {lines!r}'
+print('Previous 1.1.0 app data captured through SQLite: profile and reader progress are present.')
 PY
 
 base64 --decode "$WORKSPACE/.github/scripts/apply-ivory-ui-v4.py.gz.b64" | gzip -dc > /tmp/apply-ivory-ui-v4.py
@@ -52,28 +54,21 @@ adb shell am force-stop com.ahmad.athar
 capture_state /tmp/athar-after-upgrade
 
 python3 - <<'PY'
-import sqlite3
-def read_state(path):
-    db = sqlite3.connect(path + '/athar_local.db')
-    profiles = db.execute('SELECT id, name FROM profiles ORDER BY id').fetchall()
-    progress = db.execute('SELECT profileId, dhikrId, count, completed FROM dhikr_progress ORDER BY profileId, dhikrId').fetchall()
-    return {'profiles': profiles, 'progress': progress}
-before = read_state('/tmp/athar-before-upgrade')
-after = read_state('/tmp/athar-after-upgrade')
-assert before == after, f'Local Room data changed during update: before={before!r}; after={after!r}'
-with open('/tmp/athar-before-upgrade/athar_preferences.preferences_pb', 'rb') as f:
-    before_preferences = f.read()
-with open('/tmp/athar-after-upgrade/athar_preferences.preferences_pb', 'rb') as f:
-    after_preferences = f.read()
+from pathlib import Path
+before = Path('/tmp/athar-before-upgrade/room-state.txt').read_text(encoding='utf-8')
+after = Path('/tmp/athar-after-upgrade/room-state.txt').read_text(encoding='utf-8')
+assert before == after, f'Room records changed during update:\\nbefore={before!r}\\nafter={after!r}'
+before_preferences = Path('/tmp/athar-before-upgrade/preferences-sha256.txt').read_text().strip()
+after_preferences = Path('/tmp/athar-after-upgrade/preferences-sha256.txt').read_text().strip()
 assert before_preferences == after_preferences, 'DataStore preferences changed during the update'
-print('PASS: profile, reader progress, and local preferences survived the 1.1.0 -> 1.2.0 in-place update.')
+print('PASS: all Room table rows and DataStore preferences survived the 1.1.0 -> 1.2.0 in-place update.')
 PY
 
 {
   echo '## In-place upgrade verification'
   echo '- Updated 1.1.0 to 1.2.0 with adb install -r.'
-  echo '- Verified all profile rows and all reader progress rows are identical.'
-  echo '- Verified DataStore preferences are byte-identical.'
+  echo '- Verified profiles, reading progress, favorites, personal adhkar, and journal rows are identical.'
+  echo '- Verified DataStore preferences have an identical SHA-256.'
 } >> "$GITHUB_STEP_SUMMARY"
 
 adb shell am force-stop com.ahmad.athar
