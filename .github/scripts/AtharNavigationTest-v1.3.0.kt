@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ahmad.athar.R
 import org.junit.Assert.assertNotNull
@@ -64,7 +63,7 @@ class AtharNavigationTest {
         composeRule.waitUntil(15_000) { hasText("أذكار القسم") }
         composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
         composeRule.waitUntil(10_000) { hasText("التكرار") }
-        pressBack()
+        composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.waitUntil(10_000) { hasText("أذكار القسم") }
         pressBack()
         composeRule.waitUntil(10_000) { hasText("أهلًا بك في أثر") }
