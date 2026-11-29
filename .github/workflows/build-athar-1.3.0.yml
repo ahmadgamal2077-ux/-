@@ -34,7 +34,7 @@ jobs:
       - name: Restore the permanent Athar release signing key
         shell: bash
         env:
-          ATHAR_SIGNING_BUNDLE_BASE64: \${{ secrets.ATHAR_SIGNING_BUNDLE_BASE64 }}
+          ATHAR_SIGNING_BUNDLE_BASE64: ${{ secrets.ATHAR_SIGNING_BUNDLE_BASE64 }}
         run: |
           set -euo pipefail
           if [[ -z "$ATHAR_SIGNING_BUNDLE_BASE64" ]]; then
