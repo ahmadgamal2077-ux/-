@@ -27,6 +27,7 @@ jobs:
           test -f athar_android/settings.gradle.kts
           test -f athar_android/app/build.gradle.kts
           python3 .github/scripts/apply-native-splash-patch.py
+          python3 .github/scripts/apply-reader-progress-fix.py
           cat source-overlay/athar-overlay-v3.part-* | base64 --decode > /tmp/athar-overlay.tar.gz
           gzip -t /tmp/athar-overlay.tar.gz
           tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
