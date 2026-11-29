@@ -13,7 +13,7 @@ source = path.read_text(encoding='utf-8')
 if 'import androidx.compose.ui.test.onAllNodesWithText' not in source:
     source = source.replace(
         'import androidx.compose.ui.test.onNodeWithText',
-        'import androidx.compose.ui.test.onNodeWithText\\nimport androidx.compose.ui.test.onAllNodesWithText',
+        'import androidx.compose.ui.test.onNodeWithText' + chr(10) + 'import androidx.compose.ui.test.onAllNodesWithText',
         1,
     )
 anchor = '        composeRule.onNodeWithText("إنشاء", substring = false).performClick()'
