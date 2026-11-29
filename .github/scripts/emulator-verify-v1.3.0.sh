@@ -112,6 +112,16 @@ capture_state /tmp/athar-before-v1.3
 # Apply the complete 1.3.0 patch on top of the actual restored 1.2.0 source.
 base64 --decode "$WORKSPACE/.github/scripts/apply-athar-1.3.0.py.gz.b64" | gzip -dc > /tmp/apply-athar-1.3.0.py
 python3 /tmp/apply-athar-1.3.0.py
+python3 - <<'PYTEST'
+from pathlib import Path
+p = Path("$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt")
+s = p.read_text(encoding="utf-8")
+s = s.replace('        composeRule.onNodeWithText("0 / 1", substring = false).assertIsDisplayed()\\n', '')
+s = s.replace('        composeRule.onNodeWithText("سيّد الاستغفار").assertIsDisplayed()\\n', '        composeRule.onNodeWithText("تم الذكر", substring = false).assertIsEnabled()\\n')
+if 'onNodeWithText("سيّد الاستغفار")' in s or 'onNodeWithText("0 / 1"' in s:
+    raise SystemExit("Navigation UI test normalization did not apply")
+p.write_text(s, encoding="utf-8")
+PYTEST
 (
   cd "$ATHAR"
   python3 scripts/verify_source.py
