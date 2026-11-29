@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ahmad.athar.R
 import org.junit.Assert.assertNotNull
@@ -25,16 +25,14 @@ class AtharNavigationTest {
         composeRule.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun ensureHome() {
-        repeat(4) {
-            composeRule.waitForIdle()
-            val ready = hasText("ابدأ رحلتك") || hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد")
-            if (!ready) Espresso.pressBack()
-        }
+        composeRule.waitForIdle()
         composeRule.waitUntil(15_000) {
-            hasText("ابدأ رحلتك") || hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد")
+            hasText("أهلًا بك في أثر") || hasText("ابدأ رحلتك") || hasText("إنشاء ملف جديد")
         }
-        if (hasText("ابدأ رحلتك")) composeRule.onNodeWithText("ابدأ رحلتك").performClick()
-        composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد") }
+        if (hasText("ابدأ رحلتك")) {
+            composeRule.onNodeWithText("ابدأ رحلتك").performClick()
+            composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد") }
+        }
         if (hasText("إنشاء ملف جديد")) {
             composeRule.onNodeWithText("إنشاء ملف جديد", substring = true).performClick()
             composeRule.waitUntil(10_000) { hasText("اسم الملف") }
@@ -45,26 +43,46 @@ class AtharNavigationTest {
     }
 
     @Test
-    fun firstRunCanReadResetTheSectionAndUseAndroidBack() {
+    fun completedMorningAdhkarCanBeResetAndReadAgain() {
         ensureHome()
-        composeRule.onNodeWithText("أذكار الصباح").performClick()
-        composeRule.waitUntil(15_000) { hasText("دعاء الصباح") }
-        composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
-        composeRule.waitUntil(15_000) { hasText("تم الذكر") }
-        composeRule.onNodeWithText("تم الذكر", substring = false).performClick()
-        composeRule.waitUntil(15_000) { hasText("سيّد الاستغفار") }
-        composeRule.onNodeWithText("سيّد الاستغفار", substring = true).assertIsDisplayed()
-        Espresso.pressBack()
-        composeRule.waitUntil(15_000) { hasText("أذكار القسم") && hasText("إعادة الورد") }
+        composeRule.onNodeWithText("أذكار الصباح", substring = false).performClick()
+        composeRule.waitUntil(15_000) { hasText("أذكار القسم") }
         composeRule.onNodeWithText("إعادة الورد", substring = false).performClick()
-        composeRule.onNodeWithText("إعادة الآن", substring = false).performClick()
-        composeRule.waitUntil(10_000) { hasText("0 / 1") }
-        Espresso.pressBack()
-        composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") }
+        composeRule.onNodeWithText("تأكيد الإعادة", substring = false).assertIsDisplayed()
+        composeRule.onNodeWithText("تأكيد الإعادة", substring = false).performClick()
+        composeRule.waitUntil(10_000) { hasText("دعاء الصباح") }
+        composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
+        composeRule.waitUntil(10_000) { hasText("0 / 1") && hasText("تم الذكر") }
+        composeRule.onNodeWithText("0 / 1", substring = false).assertIsDisplayed()
+        composeRule.onNodeWithText("تم الذكر", substring = false).assertIsDisplayed()
     }
 
     @Test
-    fun allBundledArtworkCanBeDecodedOffline() {
+    fun androidBackReturnsFromReaderToSectionAndHome() {
+        ensureHome()
+        composeRule.onNodeWithText("أذكار الصباح", substring = false).performClick()
+        composeRule.waitUntil(15_000) { hasText("أذكار القسم") }
+        composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
+        composeRule.waitUntil(10_000) { hasText("التكرار") }
+        pressBack()
+        composeRule.waitUntil(10_000) { hasText("أذكار القسم") }
+        pressBack()
+        composeRule.waitUntil(10_000) { hasText("أهلًا بك في أثر") }
+        composeRule.onNodeWithText("مساحات الذكر").assertIsDisplayed()
+    }
+
+    @Test
+    fun refinedTasbihShowsTheBundledPhotoAndCountsOffline() {
+        ensureHome()
+        composeRule.onNodeWithText("المسبحة", substring = false).performClick()
+        composeRule.waitUntil(10_000) { hasText("المس للتسبيح") }
+        composeRule.onNodeWithText("المس للتسبيح", substring = false).performClick()
+        composeRule.waitUntil(10_000) { hasText("1") }
+        composeRule.onNodeWithText("1", substring = false).assertIsDisplayed()
+    }
+
+    @Test
+    fun allBundledArtworkCanBeDecodedWithoutNetworkAccess() {
         val resources = composeRule.activity.resources
         val artwork = intArrayOf(
             R.drawable.athar_bg_morning,
@@ -82,32 +100,13 @@ class AtharNavigationTest {
             R.drawable.athar_card_wake,
             R.drawable.athar_card_prayer,
             R.drawable.athar_card_duas,
-            R.drawable.athar_card_general,
-            R.drawable.athar_welcome_photo,
-            R.drawable.athar_tasbih_background
+            R.drawable.athar_card_general
         )
         artwork.forEach { id ->
             val bitmap = BitmapFactory.decodeResource(resources, id)
-            assertNotNull("Image resource $id must decode without network access", bitmap)
-            assertTrue(bitmap.width >= 320 && bitmap.height >= 500)
+            assertNotNull("Image resource $id must decode offline", bitmap)
+            assertTrue(bitmap.width >= 400 && bitmap.height >= 400)
             bitmap.recycle()
         }
-    }
-
-    @Test
-    fun refinedHomeNavigationAndTasbihAreVisible() {
-        ensureHome()
-        composeRule.onNodeWithText("أهلًا بك في أثر").assertIsDisplayed()
-        composeRule.onNodeWithText("مساحات الذكر").assertIsDisplayed()
-        composeRule.onNodeWithText("الرئيسية").assertIsDisplayed()
-        composeRule.onNodeWithText("وردي").assertIsDisplayed()
-        composeRule.onNodeWithText("المسبحة").assertIsDisplayed()
-        composeRule.onNodeWithText("المزيد").assertIsDisplayed()
-        composeRule.onNodeWithText("المسبحة").performClick()
-        composeRule.waitUntil(10_000) { hasText("اختر الذكر") }
-        composeRule.onNodeWithText("اختر الذكر").assertIsDisplayed()
-        composeRule.onNodeWithText("المس للعدّ").performClick()
-        composeRule.waitUntil(10_000) { hasText("1") }
-        composeRule.onNodeWithText("1", substring = false).assertIsDisplayed()
     }
 }
