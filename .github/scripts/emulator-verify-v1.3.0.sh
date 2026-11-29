@@ -86,7 +86,7 @@ python3 "$BASELINE_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharN
 (
   cd "$ATHAR"
   python3 scripts/verify_source.py
-  gradle --no-daemon testDebugUnitTest lintDebug assembleRelease assembleUpgradeTest assembleUpgradeTestAndroidTest
+  gradle --no-daemon testUpgradeTestUnitTest lintUpgradeTest assembleRelease assembleUpgradeTest assembleUpgradeTestAndroidTest
 )
 
 BASELINE_APK="$ATHAR/app/build/outputs/apk/upgradeTest/app-upgradeTest.apk"
@@ -125,7 +125,7 @@ python3 "$V130_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavig
 (
   cd "$ATHAR"
   python3 scripts/verify_source.py
-  gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug assembleRelease assembleUpgradeTest assembleUpgradeTestAndroidTest
+  gradle --no-daemon clean testUpgradeTestUnitTest lintUpgradeTest assembleDebug assembleRelease assembleUpgradeTest assembleUpgradeTestAndroidTest
 )
 
 RELEASE_APK="$ATHAR/app/build/outputs/apk/release/app-release.apk"
