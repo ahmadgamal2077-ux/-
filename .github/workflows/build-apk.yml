@@ -26,6 +26,7 @@ jobs:
           tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
           test -f athar_android/settings.gradle.kts
           test -f athar_android/app/build.gradle.kts
+          python3 .github/scripts/apply-native-splash-patch.py
           cat source-overlay/athar-overlay-v3.part-* | base64 --decode > /tmp/athar-overlay.tar.gz
           gzip -t /tmp/athar-overlay.tar.gz
           tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
@@ -180,12 +181,28 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            cd athar_android && gradle --no-daemon connectedDebugAndroidTest
+            if ! (cd athar_android && gradle --no-daemon connectedDebugAndroidTest); then
+              mkdir -p "${{ github.workspace }}/apk-diagnostics"
+              adb logcat -d > "${{ github.workspace }}/apk-diagnostics/emulator-logcat-on-test-failure.txt" || true
+              exit 1
+            fi
             adb uninstall com.ahmad.athar || true
             test -s "${{ github.workspace }}/apk-diagnostics/athar-release.apk"
             adb install --no-incremental -r "${{ github.workspace }}/apk-diagnostics/athar-release.apk" | tee "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
             adb shell monkey -p com.ahmad.athar 1 | tee "${{ github.workspace }}/apk-diagnostics/emulator-launch-release.txt"
             echo "Android 13 emulator installed and launched the RELEASE variant for com.ahmad.athar" | tee -a "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
+
+      - name: Upload Android test reports and emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: athar-test-reports
+          path: |
+            athar_android/app/build/reports/androidTests/connected/debug/
+            athar_android/app/build/outputs/androidTest-results/connected/debug/
+            apk-diagnostics/emulator-logcat-on-test-failure.txt
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload restored Android source for inspection
         if: always()
