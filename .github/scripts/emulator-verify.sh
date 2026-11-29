@@ -5,7 +5,22 @@ WORKSPACE="${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"
 ATHAR="$WORKSPACE/athar_android"
 cd "$WORKSPACE"
 
-# Stabilize the first-run test around asynchronous Room profile creation.
+# Keep the target app installed after instrumentation so its test data can
+# be inspected and compared during the in-place upgrade.
+run_instrumentation_tests() {
+  gradle --no-daemon -p "$ATHAR" assembleDebug assembleDebugAndroidTest
+  adb install -r -t "$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
+  adb install -r -t "$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+  local output
+  output="$(adb shell am instrument -w -r com.ahmad.athar.test/androidx.test.runner.AndroidJUnitRunner 2>&1)" || {
+    printf '%s\n' "$output"
+    return 1
+  }
+  printf '%s\n' "$output"
+  grep -Eq 'OK \([0-9]+ tests?\)' <<< "$output"
+}
+
+# Stabilize asynchronous first-run profile creation.
 python3 - <<'PYTESTPATCH'
 from pathlib import Path
 path = Path('athar_android/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt')
@@ -32,16 +47,8 @@ if 'composeRule.waitUntil(10_000)' not in source:
 path.write_text(source, encoding='utf-8')
 PYTESTPATCH
 
-# Retry once from a clean app state for a transient emulator UI timing failure.
-if ! gradle --no-daemon -p "$ATHAR" connectedDebugAndroidTest; then
-  echo 'Baseline instrumentation was transiently flaky; retrying once after clearing app state.'
-  adb shell am force-stop com.ahmad.athar || true
-  adb shell pm clear com.ahmad.athar
-  gradle --no-daemon -p "$ATHAR" connectedDebugAndroidTest
-fi
-adb shell am force-stop com.ahmad.athar
+run_instrumentation_tests
 
-capture_state() {
   local out="$1"
   mkdir -p "$out"
   # Query Room through SQLite on-device. Feed SQL via stdin so the remote
@@ -104,7 +111,7 @@ if old in source:
 path.write_text(source, encoding='utf-8')
 PYUITEST
 python3 "$ATHAR/scripts/verify_source.py"
-gradle --no-daemon -p "$ATHAR" testDebugUnitTest lintDebug assembleDebug assembleRelease
+gradle --no-daemon -p "$ATHAR" testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
 
 adb install -r --no-incremental "$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
 package_info="$(adb shell dumpsys package com.ahmad.athar)"
@@ -134,7 +141,13 @@ PY
 
 adb shell am force-stop com.ahmad.athar
 adb shell pm clear com.ahmad.athar
-gradle --no-daemon -p "$ATHAR" connectedDebugAndroidTest
+adb install -r -t "$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+fresh_output="$(adb shell am instrument -w -r com.ahmad.athar.test/androidx.test.runner.AndroidJUnitRunner 2>&1)" || {
+  printf '%s\n' "$fresh_output"
+  exit 1
+}
+printf '%s\n' "$fresh_output"
+grep -Eq 'OK \([0-9]+ tests?\)' <<< "$fresh_output"
 adb shell am force-stop com.ahmad.athar
 adb shell am start -n com.ahmad.athar/.MainActivity
 sleep 3
