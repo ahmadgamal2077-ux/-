@@ -1,0 +1,56 @@
+name: Inspect Athar 1.1.0 baseline
+on:
+  push:
+    branches: ["athar/v1.3.0"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Restore exact 1.1.0 baseline from the original build pipeline
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode source-archive/athar-source-v3.tar.gz.b64 > /tmp/athar-source.tar.gz
+          gzip -t /tmp/athar-source.tar.gz
+          tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
+          python3 .github/scripts/apply-native-splash-patch.py
+          cat source-overlay/athar-overlay-v3.part-* | base64 --decode > /tmp/athar-overlay.tar.gz
+          gzip -t /tmp/athar-overlay.tar.gz
+          tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
+          python3 .github/scripts/apply-reader-progress-fix.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("athar_android/app/build.gradle.kts")
+          s=p.read_text(encoding="utf-8")
+          assert 'versionName = "1.1.0"' in s and re.search(r'versionCode\s*=\s*2',s)
+          app=Path("athar_android/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt").read_text(encoding="utf-8")
+          assert "الإصدار 1.1.0" in app
+          print("Exact original 1.1.0 package baseline restored.")
+          PY
+          mkdir -p /tmp/athar-baseline-report
+          grep -RInE 'الإصدار 1.1.0|versionCode|versionName|أهلًا بك في أثر|مساحات الذكر|NavigationBar|Tasbih|BackHandler' athar_android/app/src/main athar_android/app/build.gradle.kts > /tmp/athar-baseline-report/inventory.txt || true
+          tar -czf /tmp/athar-1.1.0-baseline.tar.gz athar_android
+      - name: Upload exact baseline source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: athar-1.1.0-exact-baseline
+          path: |
+            /tmp/athar-1.1.0-baseline.tar.gz
+            /tmp/athar-baseline-report/inventory.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Summarize baseline identity
+        run: |
+          {
+            echo "## Selected baseline"
+            grep -E 'versionCode|versionName' athar_android/app/build.gradle.kts
+            grep -n 'الإصدار 1.1.0' athar_android/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt
+            echo "### Main source asset inventory"
+            find athar_android/app/src/main -type f | sort
+          } >> "$GITHUB_STEP_SUMMARY"
