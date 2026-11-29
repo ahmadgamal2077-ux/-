@@ -77,6 +77,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Verify persistent Athar signing identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          STORE_PASSWORD="$(sed -n 's/^storePassword=//p' athar_android/keystore.properties)"
+          test -n "$STORE_PASSWORD"
+          KEYTOOL_OUTPUT="$(keytool -list -v -keystore athar_android/app/athar-release-key.jks -storepass "$STORE_PASSWORD" -alias athar)"
+          ACTUAL_FINGERPRINT="$(printf '%s\\n' "$KEYTOOL_OUTPUT" | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':')"
+          EXPECTED_FINGERPRINT="74AEA5A86ACDA614BF6C1C073B42374422F1E10E273352FDF587D3EB1A94ABC5"
+          if [[ "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
+            echo "::error::The restored Athar signing certificate does not match the permanent release identity."
+            exit 1
+          fi
+          echo "Athar permanent release certificate fingerprint verified: $ACTUAL_FINGERPRINT"
+
       - name: Set up Gradle 9.6.0
         uses: gradle/actions/setup-gradle@v6
         with:
