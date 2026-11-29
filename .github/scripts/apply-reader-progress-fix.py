@@ -1,0 +1,44 @@
+from pathlib import Path
+import re
+
+ROOT = Path("athar_android")
+gradle_file = ROOT / "app/build.gradle.kts"
+app_file = ROOT / "app/src/main/java/com/ahmad/athar/ui/AtharApp.kt"
+verify_file = ROOT / "scripts/verify_source.py"
+
+gradle = gradle_file.read_text(encoding="utf-8")
+gradle_new = re.sub(r"versionCode\s*=\s*1", "versionCode = 2", gradle, count=1)
+gradle_new = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.1.0"', gradle_new, count=1)
+if gradle_new == gradle or 'versionName = "1.1.0"' not in gradle_new or "versionCode = 2" not in gradle_new:
+    raise SystemExit("Could not update Android versionCode/versionName")
+gradle_file.write_text(gradle_new, encoding="utf-8")
+
+app = app_file.read_text(encoding="utf-8")
+reset_block = """                                        if ((progress[dhikr.id] ?: 0) >= dhikr.target) {
+                                            progress[dhikr.id] = 0
+                                            scope.launch { dao.saveProgress(ProgressEntity(profile.id, dhikr.id, 0, false)) }
+                                        }
+"""
+reset_count = app.count(reset_block)
+if reset_count != 2:
+    raise SystemExit(f"Expected the completed-dhikr reset in exactly two entry points, found {reset_count}")
+app = app.replace(reset_block, "")
+old_button = '            ) { Text("تم الذكر", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }'
+new_button = '            ) { Text(if (count >= dhikr.target) "أُنجز هذا الذكر" else "تم الذكر", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }'
+if old_button not in app:
+    raise SystemExit("Reader completion button not found")
+app = app.replace(old_button, new_button, 1)
+app_file.write_text(app, encoding="utf-8")
+
+# Keep the in-app version string and the package metadata in sync.
+if verify_file.exists():
+    verify = verify_file.read_text(encoding="utf-8")
+    if "release version" not in verify.lower():
+        verify += """
+check('versionCode = 2' in (ROOT / 'app/build.gradle.kts').read_text(encoding='utf-8') and 'versionName = "1.1.0"' in (ROOT / 'app/build.gradle.kts').read_text(encoding='utf-8'), 'Android package metadata is version 1.1.0 with an increased versionCode')
+check('"الإصدار 1.1.0"' in (ROOT / 'app/src/main/java/com/ahmad/athar/ui/AtharApp.kt').read_text(encoding='utf-8'), 'In-app version label matches the APK version')
+check('progress[dhikr.id] = 0' not in (ROOT / 'app/src/main/java/com/ahmad/athar/ui/AtharApp.kt').read_text(encoding='utf-8'), 'Opening a completed dhikr no longer erases saved progress')
+"""
+    verify_file.write_text(verify, encoding="utf-8")
+
+print("Applied Athar 1.1.0 consistency and progress-preservation patch.")
