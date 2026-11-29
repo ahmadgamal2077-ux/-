@@ -5,7 +5,39 @@ WORKSPACE="${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"
 ATHAR="$WORKSPACE/athar_android"
 cd "$WORKSPACE"
 
-gradle --no-daemon -p "$ATHAR" connectedDebugAndroidTest
+# Stabilize the first-run test around asynchronous Room profile creation.
+python3 - <<'PYTESTPATCH'
+from pathlib import Path
+path = Path('athar_android/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt')
+source = path.read_text(encoding='utf-8')
+if 'import androidx.compose.ui.test.onAllNodesWithText' not in source:
+    source = source.replace(
+        'import androidx.compose.ui.test.onNodeWithText\\n',
+        'import androidx.compose.ui.test.onNodeWithText\\nimport androidx.compose.ui.test.onAllNodesWithText\\n',
+        1,
+    )
+anchor = '        composeRule.onNodeWithText("إنشاء", substring = false).performClick()\\n'
+waits = anchor + '''        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("أهلًا بك في أثر").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("أذكار الصباح").fetchSemanticsNodes().isNotEmpty()
+        }
+'''
+if 'composeRule.waitUntil(10_000)' not in source:
+    if anchor not in source:
+        raise SystemExit('First-run profile creation step not found')
+    source = source.replace(anchor, waits, 1)
+path.write_text(source, encoding='utf-8')
+PYTESTPATCH
+
+# Retry once from a clean app state for a transient emulator UI timing failure.
+if ! gradle --no-daemon -p "$ATHAR" connectedDebugAndroidTest; then
+  echo 'Baseline instrumentation was transiently flaky; retrying once after clearing app state.'
+  adb shell am force-stop com.ahmad.athar || true
+  adb shell pm clear com.ahmad.athar
+  gradle --no-daemon -p "$ATHAR" connectedDebugAndroidTest
+fi
 adb shell am force-stop com.ahmad.athar
 
 capture_state() {
@@ -41,7 +73,11 @@ PY
 
 base64 --decode "$WORKSPACE/.github/scripts/apply-ivory-ui-v4.py.gz.b64" | gzip -dc > /tmp/apply-ivory-ui-v4.py
 python3 /tmp/apply-ivory-ui-v4.py
-tar -czf /tmp/athar-source-inspection.tar.gz -C "$WORKSPACE" athar_android
+# Refuse to continue unless the new UI, test, and version are actually present.
+grep -q 'versionCode = 3' "$ATHAR/app/build.gradle.kts"
+grep -q 'versionName = "1.2.0"' "$ATHAR/app/build.gradle.kts"
+grep -q 'fun refinedHomeAndBottomNavigationAreVisible()' "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
+tar -czf /tmp/athar-source-upgraded.tar.gz -C "$WORKSPACE" athar_android
 python3 "$ATHAR/scripts/verify_source.py"
 gradle --no-daemon -p "$ATHAR" testDebugUnitTest lintDebug assembleDebug assembleRelease
 

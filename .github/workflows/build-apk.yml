@@ -202,7 +202,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: athar-source-inspection
-          path: /tmp/athar-source-inspection.tar.gz
+          path: /tmp/athar-source-upgraded.tar.gz
           if-no-files-found: warn
           retention-days: 3
 
