@@ -55,7 +55,7 @@ capture_state() {
      SELECT 'A|' || id || '|' || profileId || '|' || title || '|' || text || '|' || target || '|' || createdAt FROM personal_adhkar
      UNION ALL
      SELECT 'J|' || profileId || '|' || body || '|' || updatedAt FROM journal_notes
-     ORDER BY 1;" | tr -d '\\r' > "$out/room-state.txt"
+     ORDER BY 1;" | tr -d '\r' > "$out/room-state.txt"
   test -s "$out/room-state.txt"
   adb shell run-as com.ahmad.athar sha256sum files/datastore/athar_preferences.preferences_pb \
     | awk '{print $1}' > "$out/preferences-sha256.txt"
