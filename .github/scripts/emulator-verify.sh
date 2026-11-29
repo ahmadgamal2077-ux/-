@@ -68,8 +68,9 @@ SELECT 'J|' || profileId || '|' || body || '|' || updatedAt FROM journal_notes
 ORDER BY 1;
 SQL
   echo "Capturing local Room rows into $out"
-  timeout 60s adb exec-out run-as com.ahmad.athar sqlite3 -separator '|' databases/athar_local.db \
-    < "$out/room-state.sql" > "$out/room-state.txt"
+  sql_query="$(cat "$out/room-state.sql")"
+  timeout 60s adb shell "run-as com.ahmad.athar sqlite3 -separator '|' databases/athar_local.db \"$sql_query\"" \
+    > "$out/room-state.txt"
   tr -d '\r' < "$out/room-state.txt" > "$out/room-state.clean"
   mv "$out/room-state.clean" "$out/room-state.txt"
   test -s "$out/room-state.txt"
