@@ -200,8 +200,8 @@ source = replace_function(source, 'firstRunCanReachReaderAndAdvanceWithOneTap', 
 source = replace_function(source, 'refinedHomeAndBottomNavigationAreVisible', home)
 path.write_text(source, encoding='utf-8')
 print('Updated Android UI tests to seed a profile when onboarding is shown, regardless of test order.')
-PYUITES
-tar -czf /tmp/athar-source-upgraded.tar.gz -C "$WORKSPACE" athar_androidT
+PYUITEST
+tar -czf /tmp/athar-source-upgraded.tar.gz -C "$WORKSPACE" athar_android
 python3 "$ATHAR/scripts/verify_source.py"
 gradle --no-daemon -p "$ATHAR" testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
 
