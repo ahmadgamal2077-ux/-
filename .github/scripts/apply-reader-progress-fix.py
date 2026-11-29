@@ -13,6 +13,10 @@ gradle_new = re.sub(r"versionCode\s*=\s*\d+", "versionCode = 2", gradle, count=1
 gradle_new = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.1.0"', gradle_new, count=1)
 if 'versionName = "1.1.0"' not in gradle_new or "versionCode = 2" not in gradle_new:
     raise SystemExit("Could not update Android versionCode/versionName")
+if 'testBuildType = "release"' not in gradle_new:
+    if "android {" not in gradle_new:
+        raise SystemExit("Android Gradle block missing")
+    gradle_new = gradle_new.replace("android {", 'android {\n    testBuildType = "release"', 1)
 gradle_file.write_text(gradle_new, encoding="utf-8")
 
 # Compose and AndroidX instrumentation test dependencies required by androidTest.
