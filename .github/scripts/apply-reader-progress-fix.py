@@ -15,6 +15,21 @@ if 'versionName = "1.1.0"' not in gradle_new or "versionCode = 2" not in gradle_
     raise SystemExit("Could not update Android versionCode/versionName")
 gradle_file.write_text(gradle_new, encoding="utf-8")
 
+# Compose and AndroidX instrumentation test dependencies required by androidTest.
+deps_anchor = '    debugImplementation("androidx.compose.ui:ui-tooling")'
+if deps_anchor not in gradle_new:
+    raise SystemExit("Gradle dependency insertion point not found")
+test_deps = [
+    '    androidTestImplementation("androidx.compose.ui:ui-test-junit4")',
+    '    debugImplementation("androidx.compose.ui:ui-test-manifest")',
+    '    androidTestImplementation("androidx.test.ext:junit:1.3.0")',
+    '    androidTestImplementation("androidx.test:runner:1.7.0")',
+]
+for dependency in test_deps:
+    if dependency not in gradle_new:
+        gradle_new = gradle_new.replace(deps_anchor, dependency + "\\n" + deps_anchor, 1)
+gradle_file.write_text(gradle_new, encoding="utf-8")
+
 app = app_file.read_text(encoding="utf-8")
 reset_block = """                                        if ((progress[dhikr.id] ?: 0) >= dhikr.target) {
                                             progress[dhikr.id] = 0
