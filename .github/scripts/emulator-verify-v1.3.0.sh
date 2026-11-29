@@ -76,7 +76,12 @@ print("PASS: profiles, adhkar progress, favorites, personal adhkar, journal note
 PYCOMPARE
 }
 
+normalize_navigation_tests() {
+  python3 "$WORKSPACE/.github/scripts/normalize-athar-navigation-tests.py" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
+}
+
 # Seed realistic local data using the existing 1.1.0 app and UI tests.
+normalize_navigation_tests
 run_instrumentation_tests
 capture_state /tmp/athar-v1.1-state
 python3 - <<'PYASSERT'
@@ -112,22 +117,8 @@ capture_state /tmp/athar-before-v1.3
 # Apply the complete 1.3.0 patch on top of the actual restored 1.2.0 source.
 base64 --decode "$WORKSPACE/.github/scripts/apply-athar-1.3.0.py.gz.b64" | gzip -dc > /tmp/apply-athar-1.3.0.py
 python3 /tmp/apply-athar-1.3.0.py
-python3 - "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt" <<'PYTEST'
-from pathlib import Path
-import sys
-p = Path(sys.argv[1])
-s = p.read_text(encoding="utf-8")
-nl = chr(10)
-old_progress = '        composeRule.onNodeWithText("0 / 1", substring = false).assertIsDisplayed()'
-old_title = '        composeRule.onNodeWithText("سيّد الاستغفار").assertIsDisplayed()'
-if old_progress not in s or old_title not in s:
-    raise SystemExit("Expected brittle test assertions were not found")
-s = s.replace(old_progress + nl, "")
-s = s.replace(old_title + nl, '        composeRule.onNodeWithText("تم الذكر", substring = false).assertIsEnabled()' + nl)
-if old_progress in s or old_title in s:
-    raise SystemExit("Navigation UI test normalization did not apply")
-p.write_text(s, encoding="utf-8")
-PYTEST(
+normalize_navigation_tests
+(
   cd "$ATHAR"
   python3 scripts/verify_source.py
   gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
