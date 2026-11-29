@@ -86,13 +86,21 @@ python3 "$BASELINE_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharN
 (
   cd "$ATHAR"
   python3 scripts/verify_source.py
-  gradle --no-daemon testDebugUnitTest lintDebug assembleRelease assembleDebugAndroidTest
+  gradle --no-daemon testDebugUnitTest lintDebug assembleRelease assembleReleaseAndroidTest
 )
 
 BASELINE_APK="$ATHAR/app/build/outputs/apk/release/app-release.apk"
-BASELINE_TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+BASELINE_TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk"
 test -s "$BASELINE_APK"
 test -s "$BASELINE_TEST_APK"
+APP_CERT="$("$TOOLS/apksigner" verify --print-certs "$BASELINE_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+TEST_CERT="$("$TOOLS/apksigner" verify --print-certs "$BASELINE_TEST_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+if [[ -z "$APP_CERT" || "$APP_CERT" != "$TEST_CERT" ]]; then
+  echo "::error::Release instrumentation APK does not share the permanent app signing certificate."
+  echo "app=$APP_CERT"
+  echo "test=$TEST_CERT"
+  exit 1
+fi
 
 # Install the original 1.1.0 release package, signed with the permanent Athar key.
 adb install --no-incremental "$BASELINE_APK"
