@@ -1,6 +1,8 @@
 name: Build Athar Android APK
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +21,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat source-archive/athar-source-v3.part-* | base64 --decode > /tmp/athar-source.tar.gz
+          base64 --decode source-archive/athar-source-v3.tar.gz.b64 > /tmp/athar-source.tar.gz
           gzip -t /tmp/athar-source.tar.gz
           tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
           test -f athar_android/settings.gradle.kts
