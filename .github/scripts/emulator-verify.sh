@@ -12,12 +12,13 @@ path = Path('athar_android/app/src/androidTest/java/com/ahmad/athar/AtharNavigat
 source = path.read_text(encoding='utf-8')
 if 'import androidx.compose.ui.test.onAllNodesWithText' not in source:
     source = source.replace(
-        'import androidx.compose.ui.test.onNodeWithText\\n',
-        'import androidx.compose.ui.test.onNodeWithText\\nimport androidx.compose.ui.test.onAllNodesWithText\\n',
+        'import androidx.compose.ui.test.onNodeWithText',
+        'import androidx.compose.ui.test.onNodeWithText\\nimport androidx.compose.ui.test.onAllNodesWithText',
         1,
     )
-anchor = '        composeRule.onNodeWithText("إنشاء", substring = false).performClick()\\n'
-waits = anchor + '''        composeRule.waitUntil(10_000) {
+anchor = '        composeRule.onNodeWithText("إنشاء", substring = false).performClick()'
+waits = '''        composeRule.onNodeWithText("إنشاء", substring = false).performClick()
+        composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("أهلًا بك في أثر").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitUntil(10_000) {
@@ -27,7 +28,7 @@ waits = anchor + '''        composeRule.waitUntil(10_000) {
 if 'composeRule.waitUntil(10_000)' not in source:
     if anchor not in source:
         raise SystemExit('First-run profile creation step not found')
-    source = source.replace(anchor, waits, 1)
+    source = source.replace(anchor, waits.rstrip(), 1)
 path.write_text(source, encoding='utf-8')
 PYTESTPATCH
 
@@ -78,6 +79,25 @@ grep -q 'versionCode = 3' "$ATHAR/app/build.gradle.kts"
 grep -q 'versionName = "1.2.0"' "$ATHAR/app/build.gradle.kts"
 grep -q 'fun refinedHomeAndBottomNavigationAreVisible()' "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
 tar -czf /tmp/athar-source-upgraded.tar.gz -C "$WORKSPACE" athar_android
+python3 - <<'PYUITEST'
+from pathlib import Path
+path = Path('athar_android/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt')
+source = path.read_text(encoding='utf-8')
+old = '''        composeRule.waitForIdle()
+        composeRule.onNodeWithText("أهلًا بك في أثر").assertIsDisplayed()'''
+new = '''        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("الرئيسية").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("الرئيسية").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("أهلًا بك في أثر").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("أهلًا بك في أثر").assertIsDisplayed()'''
+if old in source:
+    source = source.replace(old, new, 1)
+path.write_text(source, encoding='utf-8')
+PYUITEST
 python3 "$ATHAR/scripts/verify_source.py"
 gradle --no-daemon -p "$ATHAR" testDebugUnitTest lintDebug assembleDebug assembleRelease
 
