@@ -40,7 +40,7 @@ test_deps = [
     '    debugImplementation("androidx.compose.ui:ui-test-manifest")',
     '    androidTestImplementation("androidx.test.ext:junit:1.3.0")',
     '    androidTestImplementation("androidx.test:runner:1.7.0")',
-    '    upgradeTestImplementation("androidx.compose.ui:ui-test-manifest")',
+    '    add("upgradeTestImplementation", "androidx.compose.ui:ui-test-manifest")',
 ]
 for dependency in test_deps:
     if dependency not in gradle_new:
