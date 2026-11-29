@@ -2,7 +2,7 @@ package com.ahmad.athar
 
 import android.graphics.BitmapFactory
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,13 +27,19 @@ class AtharNavigationTest {
         composeRule.waitUntil(15_000) {
             hasText("ابدأ رحلتك") || hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد")
         }
-        if (hasText("ابدأ رحلتك")) composeRule.onNodeWithText("ابدأ رحلتك").performClick()
+        if (hasText("ابدأ رحلتك")) {
+            composeRule.onNodeWithText("ابدأ رحلتك").performClick()
+            composeRule.waitForIdle()
+        }
         composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد") }
         if (hasText("إنشاء ملف جديد")) {
             composeRule.onNodeWithText("إنشاء ملف جديد", substring = true).performClick()
+            composeRule.waitForIdle()
             composeRule.waitUntil(10_000) { hasText("اسم الملف") }
             composeRule.onNodeWithText("اسم الملف").performTextInput("اختبار")
+            composeRule.waitForIdle()
             composeRule.onNodeWithText("إنشاء", substring = false).performClick()
+            composeRule.waitForIdle()
         }
         composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") }
     }
@@ -42,10 +48,13 @@ class AtharNavigationTest {
     fun firstRunCanSeedProfileAndReaderProgress() {
         ensureHome()
         composeRule.onNodeWithText("أذكار الصباح").performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(15_000) { hasText("دعاء الصباح") }
         composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(15_000) { hasText("تم الذكر") }
         composeRule.onNodeWithText("تم الذكر", substring = false).performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(15_000) { hasText("سيّد الاستغفار") }
         composeRule.onNodeWithText("سيّد الاستغفار", substring = true).assertIsDisplayed()
     }
