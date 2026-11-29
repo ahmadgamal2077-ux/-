@@ -1,8 +1,6 @@
 name: Build Athar Android APK
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,12 +19,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat source-archive/athar-source-v2.part-* | base64 --decode > /tmp/athar-source.tar.gz
+          cat source-archive/athar-source-v3.part-* | base64 --decode > /tmp/athar-source.tar.gz
           gzip -t /tmp/athar-source.tar.gz
           tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
-          cat source-overlay/athar-overlay-v3.part-* | base64 --decode > /tmp/athar-overlay.tar.gz
-          gzip -t /tmp/athar-overlay.tar.gz
-          tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
           test -f athar_android/settings.gradle.kts
           test -f athar_android/app/build.gradle.kts
 
@@ -180,8 +175,9 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            test -s "${{ github.workspace }}/athar_android/app/build/outputs/apk/debug/app-debug.apk"
-            mkdir -p "${{ github.workspace }}/apk-diagnostics"
+            cd athar_android && gradle --no-daemon connectedDebugAndroidTest
+            adb uninstall com.ahmad.athar || true
+            test -s "${{ github.workspace }}/apk-diagnostics/athar-release.apk"
             adb install --no-incremental -r "${{ github.workspace }}/apk-diagnostics/athar-release.apk" | tee "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
             adb shell monkey -p com.ahmad.athar 1 | tee "${{ github.workspace }}/apk-diagnostics/emulator-launch-release.txt"
             echo "Android 13 emulator installed and launched the RELEASE variant for com.ahmad.athar" | tee -a "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
@@ -199,9 +195,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: athar-debug-apk
+          name: athar-release-v1.1.0
           path: |
             athar_android/app/build/outputs/apk/debug/app-debug.apk
+            athar_android/app/build/outputs/apk/release/app-release.apk
             apk-diagnostics/
           if-no-files-found: error
           retention-days: 14
