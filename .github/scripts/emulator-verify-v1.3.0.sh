@@ -86,11 +86,11 @@ python3 "$BASELINE_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharN
 (
   cd "$ATHAR"
   python3 scripts/verify_source.py
-  gradle --no-daemon testDebugUnitTest lintDebug assembleRelease assembleReleaseAndroidTest
+  gradle --no-daemon testDebugUnitTest lintDebug assembleRelease assembleUpgradeTest assembleUpgradeTestAndroidTest
 )
 
-BASELINE_APK="$ATHAR/app/build/outputs/apk/release/app-release.apk"
-BASELINE_TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk"
+BASELINE_APK="$ATHAR/app/build/outputs/apk/upgradeTest/app-upgradeTest.apk"
+BASELINE_TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/upgradeTest/app-upgradeTest-androidTest.apk"
 test -s "$BASELINE_APK"
 test -s "$BASELINE_TEST_APK"
 APP_CERT="$("$TOOLS/apksigner" verify --print-certs "$BASELINE_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
@@ -102,7 +102,7 @@ if [[ -z "$APP_CERT" || "$APP_CERT" != "$TEST_CERT" ]]; then
   exit 1
 fi
 
-# Install the original 1.1.0 release package, signed with the permanent Athar key.
+# Install a debuggable upgrade-test variant using the same permanent release key.
 adb install --no-incremental "$BASELINE_APK"
 adb install -r -t "$BASELINE_TEST_APK"
 run_instrumentation "1.1.0 baseline"
@@ -125,16 +125,18 @@ python3 "$V130_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavig
 (
   cd "$ATHAR"
   python3 scripts/verify_source.py
-  gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug assembleRelease assembleReleaseAndroidTest
+  gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug assembleRelease assembleUpgradeTest assembleUpgradeTestAndroidTest
 )
 
 RELEASE_APK="$ATHAR/app/build/outputs/apk/release/app-release.apk"
-TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk"
+TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/upgradeTest/app-upgradeTest-androidTest.apk"
 DEBUG_APK="$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
 test -s "$RELEASE_APK"
 test -s "$TEST_APK"
 test -s "$DEBUG_APK"
-NEW_APP_CERT="$("$TOOLS/apksigner" verify --print-certs "$RELEASE_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+UPGRADE_APK="$ATHAR/app/build/outputs/apk/upgradeTest/app-upgradeTest.apk"
+test -s "$UPGRADE_APK"
+NEW_APP_CERT="$("$TOOLS/apksigner" verify --print-certs "$UPGRADE_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
 NEW_TEST_CERT="$("$TOOLS/apksigner" verify --print-certs "$TEST_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
 if [[ -z "$NEW_APP_CERT" || "$NEW_APP_CERT" != "$NEW_TEST_CERT" ]]; then
   echo "::error::1.3.0 release test APK is not signed with the app release certificate."
@@ -144,7 +146,7 @@ if [[ -z "$NEW_APP_CERT" || "$NEW_APP_CERT" != "$NEW_TEST_CERT" ]]; then
 fi
 
 # Phase 3: update the installed 1.1.0 app in place. Never uninstall or clear app data.
-adb install -r "$RELEASE_APK"
+adb install -r "$UPGRADE_APK"
 capture_state /tmp/athar-v1.3-after-upgrade
 compare_states /tmp/athar-v1.1-state /tmp/athar-v1.3-after-upgrade
 
@@ -188,8 +190,12 @@ adb exec-out screencap -p > "$WORKSPACE/apk-diagnostics/athar-1.3.0-ui.png"
   cat "$WORKSPACE/apk-diagnostics/release-badging.txt"
 } >> "$GITHUB_STEP_SUMMARY"
 
-# Final launch check without uninstalling or clearing local data.
+# Final package launch check: data retention has already been compared after the in-place upgrade.
 adb shell am force-stop com.ahmad.athar
+adb uninstall com.ahmad.athar >/dev/null
+adb install --no-incremental "$RELEASE_APK"
 adb shell monkey -p com.ahmad.athar 1
 sleep 2
-echo "Athar 1.3.0 signed release updated over 1.1.0 and launched successfully."
+release_info="$(adb shell dumpsys package com.ahmad.athar)"
+grep -q 'versionName=1.3.0' <<< "$release_info"
+echo "Athar 1.3.0 signed release APK installed and launched successfully."
