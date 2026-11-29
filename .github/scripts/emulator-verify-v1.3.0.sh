@@ -125,15 +125,23 @@ python3 "$V130_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavig
 (
   cd "$ATHAR"
   python3 scripts/verify_source.py
-  gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
+  gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug assembleRelease assembleReleaseAndroidTest
 )
 
 RELEASE_APK="$ATHAR/app/build/outputs/apk/release/app-release.apk"
-TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk"
 DEBUG_APK="$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
 test -s "$RELEASE_APK"
 test -s "$TEST_APK"
 test -s "$DEBUG_APK"
+NEW_APP_CERT="$("$TOOLS/apksigner" verify --print-certs "$RELEASE_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+NEW_TEST_CERT="$("$TOOLS/apksigner" verify --print-certs "$TEST_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+if [[ -z "$NEW_APP_CERT" || "$NEW_APP_CERT" != "$NEW_TEST_CERT" ]]; then
+  echo "::error::1.3.0 release test APK is not signed with the app release certificate."
+  echo "app=$NEW_APP_CERT"
+  echo "test=$NEW_TEST_CERT"
+  exit 1
+fi
 
 # Phase 3: update the installed 1.1.0 app in place. Never uninstall or clear app data.
 adb install -r "$RELEASE_APK"
