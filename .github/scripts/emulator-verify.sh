@@ -107,26 +107,101 @@ python3 /tmp/apply-ivory-ui-v4.py
 grep -q 'versionCode = 3' "$ATHAR/app/build.gradle.kts"
 grep -q 'versionName = "1.2.0"' "$ATHAR/app/build.gradle.kts"
 grep -q 'fun refinedHomeAndBottomNavigationAreVisible()' "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
-tar -czf /tmp/athar-source-upgraded.tar.gz -C "$WORKSPACE" athar_android
 python3 - <<'PYUITEST'
 from pathlib import Path
+
 path = Path('athar_android/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt')
 source = path.read_text(encoding='utf-8')
-old = '''        composeRule.waitForIdle()
-        composeRule.onNodeWithText("أهلًا بك في أثر").assertIsDisplayed()'''
-new = '''        composeRule.waitForIdle()
+if 'import androidx.compose.ui.test.onAllNodesWithText' not in source:
+    source = source.replace(
+        'import androidx.compose.ui.test.onNodeWithText',
+        'import androidx.compose.ui.test.onNodeWithText' + chr(10) + 'import androidx.compose.ui.test.onAllNodesWithText',
+        1,
+    )
+
+def replace_function(text, name, replacement):
+    marker = f'    fun {name}() {{'
+    start = text.index(marker)
+    brace = text.index('{', start)
+    depth = 0
+    end = None
+    for index in range(brace, len(text)):
+        if text[index] == '{':
+            depth += 1
+        elif text[index] == '}':
+            depth -= 1
+            if depth == 0:
+                end = index + 1
+                break
+    if end is None:
+        raise SystemExit(f'Unclosed Kotlin function: {name}')
+    return text[:start] + replacement + text[end:]
+
+first_run = '''    fun firstRunCanReachReaderAndAdvanceWithOneTap() {
+        composeRule.waitForIdle()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("الرئيسية").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("ابدأ رحلتك").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("أهلًا بك في أثر").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("إنشاء ملف جديد").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("الرئيسية").performClick()
+        if (composeRule.onAllNodesWithText("ابدأ رحلتك").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("ابدأ رحلتك").performClick()
+        }
+        if (composeRule.onAllNodesWithText("إنشاء ملف جديد").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("إنشاء ملف جديد", substring = true).performClick()
+        }
+        if (composeRule.onAllNodesWithText("اسم الملف").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("اسم الملف").performTextInput("اختبار")
+            composeRule.onNodeWithText("إنشاء", substring = false).performClick()
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("أذكار الصباح").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("أذكار الصباح").performClick()
+        composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
+        composeRule.onNodeWithText("تم الذكر").performClick()
+        composeRule.onNodeWithText("سيّد الاستغفار").assertIsDisplayed()
+    }'''
+
+home = '''    fun refinedHomeAndBottomNavigationAreVisible() {
+        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("ابدأ رحلتك").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("أهلًا بك في أثر").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("إنشاء ملف جديد").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText("ابدأ رحلتك").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("ابدأ رحلتك").performClick()
+        }
+        if (composeRule.onAllNodesWithText("إنشاء ملف جديد").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("إنشاء ملف جديد", substring = true).performClick()
+        }
+        if (composeRule.onAllNodesWithText("اسم الملف").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("اسم الملف").performTextInput("واجهة اختبار")
+            composeRule.onNodeWithText("إنشاء", substring = false).performClick()
+        }
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("أهلًا بك في أثر").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("أهلًا بك في أثر").assertIsDisplayed()'''
-if old in source:
-    source = source.replace(old, new, 1)
+        composeRule.onNodeWithText("أهلًا بك في أثر").assertIsDisplayed()
+        composeRule.onNodeWithText("مساحات الذكر").assertIsDisplayed()
+        composeRule.onNodeWithText("الرئيسية").assertIsDisplayed()
+        composeRule.onNodeWithText("وردي").assertIsDisplayed()
+        composeRule.onNodeWithText("المسبحة").assertIsDisplayed()
+        composeRule.onNodeWithText("المزيد").assertIsDisplayed()
+        composeRule.onNodeWithText("الرئيسية").performClick()
+        composeRule.onNodeWithText("المسبحة").performClick()
+        composeRule.onNodeWithText("اختر الذكر").assertIsDisplayed()
+        composeRule.onNodeWithText("المس للعدّ").performClick()
+        composeRule.onNodeWithText("1").assertIsDisplayed()
+    }'''
+
+source = replace_function(source, 'firstRunCanReachReaderAndAdvanceWithOneTap', first_run)
+source = replace_function(source, 'refinedHomeAndBottomNavigationAreVisible', home)
 path.write_text(source, encoding='utf-8')
-PYUITEST
+print('Updated Android UI tests to seed a profile when onboarding is shown, regardless of test order.')
+PYUITES
+tar -czf /tmp/athar-source-upgraded.tar.gz -C "$WORKSPACE" athar_androidT
 python3 "$ATHAR/scripts/verify_source.py"
 gradle --no-daemon -p "$ATHAR" testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
 
