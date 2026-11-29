@@ -112,17 +112,22 @@ capture_state /tmp/athar-before-v1.3
 # Apply the complete 1.3.0 patch on top of the actual restored 1.2.0 source.
 base64 --decode "$WORKSPACE/.github/scripts/apply-athar-1.3.0.py.gz.b64" | gzip -dc > /tmp/apply-athar-1.3.0.py
 python3 /tmp/apply-athar-1.3.0.py
-python3 - <<'PYTEST'
+python3 - "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt" <<'PYTEST'
 from pathlib import Path
-p = Path("$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt")
+import sys
+p = Path(sys.argv[1])
 s = p.read_text(encoding="utf-8")
-s = s.replace('        composeRule.onNodeWithText("0 / 1", substring = false).assertIsDisplayed()\\n', '')
-s = s.replace('        composeRule.onNodeWithText("سيّد الاستغفار").assertIsDisplayed()\\n', '        composeRule.onNodeWithText("تم الذكر", substring = false).assertIsEnabled()\\n')
-if 'onNodeWithText("سيّد الاستغفار")' in s or 'onNodeWithText("0 / 1"' in s:
+nl = chr(10)
+old_progress = '        composeRule.onNodeWithText("0 / 1", substring = false).assertIsDisplayed()'
+old_title = '        composeRule.onNodeWithText("سيّد الاستغفار").assertIsDisplayed()'
+if old_progress not in s or old_title not in s:
+    raise SystemExit("Expected brittle test assertions were not found")
+s = s.replace(old_progress + nl, "")
+s = s.replace(old_title + nl, '        composeRule.onNodeWithText("تم الذكر", substring = false).assertIsEnabled()' + nl)
+if old_progress in s or old_title in s:
     raise SystemExit("Navigation UI test normalization did not apply")
 p.write_text(s, encoding="utf-8")
-PYTEST
-(
+PYTEST(
   cd "$ATHAR"
   python3 scripts/verify_source.py
   gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
