@@ -26,6 +26,9 @@ jobs:
           tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
           test -f athar_android/settings.gradle.kts
           test -f athar_android/app/build.gradle.kts
+          cat source-overlay/athar-overlay-v3.part-* | base64 --decode > /tmp/athar-overlay.tar.gz
+          gzip -t /tmp/athar-overlay.tar.gz
+          tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
 
       - name: Inspect restored Android source configuration
         shell: bash
