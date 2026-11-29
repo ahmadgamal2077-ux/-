@@ -13,10 +13,22 @@ gradle_new = re.sub(r"versionCode\s*=\s*\d+", "versionCode = 2", gradle, count=1
 gradle_new = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.1.0"', gradle_new, count=1)
 if 'versionName = "1.1.0"' not in gradle_new or "versionCode = 2" not in gradle_new:
     raise SystemExit("Could not update Android versionCode/versionName")
-if 'testBuildType = "release"' not in gradle_new:
+if 'testBuildType = "upgradeTest"' not in gradle_new:
     if "android {" not in gradle_new:
         raise SystemExit("Android Gradle block missing")
-    gradle_new = gradle_new.replace("android {", 'android {\n    testBuildType = "release"', 1)
+    gradle_new = gradle_new.replace("android {", 'android {\n    testBuildType = "upgradeTest"', 1)
+    build_types_anchor = "    buildTypes {"
+    build_types = """    buildTypes {
+        create("upgradeTest") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("release")
+            isDebuggable = true
+            isMinifyEnabled = false
+        }
+"""
+    if build_types_anchor not in gradle_new:
+        raise SystemExit("Android buildTypes block missing")
+    gradle_new = gradle_new.replace(build_types_anchor, build_types, 1)
 gradle_file.write_text(gradle_new, encoding="utf-8")
 
 # Compose and AndroidX instrumentation test dependencies required by androidTest.
@@ -28,6 +40,7 @@ test_deps = [
     '    debugImplementation("androidx.compose.ui:ui-test-manifest")',
     '    androidTestImplementation("androidx.test.ext:junit:1.3.0")',
     '    androidTestImplementation("androidx.test:runner:1.7.0")',
+    '    upgradeTestImplementation("androidx.compose.ui:ui-test-manifest")',
 ]
 for dependency in test_deps:
     if dependency not in gradle_new:
