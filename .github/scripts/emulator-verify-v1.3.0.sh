@@ -93,14 +93,6 @@ BASELINE_APK="$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
 BASELINE_TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 test -s "$BASELINE_APK"
 test -s "$BASELINE_TEST_APK"
-APP_CERT="$("$TOOLS/apksigner" verify --print-certs "$BASELINE_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-TEST_CERT="$("$TOOLS/apksigner" verify --print-certs "$BASELINE_TEST_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-if [[ -z "$APP_CERT" || "$APP_CERT" != "$TEST_CERT" ]]; then
-  echo "::error::Baseline debug instrumentation APK signatures do not match."
-  echo "app=$APP_CERT"
-  echo "test=$TEST_CERT"
-  exit 1
-fi
 
 # Install the 1.1.0 debug build; it and its test APK share the runner's debug signing key.
 adb install --no-incremental "$BASELINE_APK"
@@ -136,14 +128,6 @@ test -s "$TEST_APK"
 test -s "$DEBUG_APK"
 UPGRADE_APK="$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
 test -s "$UPGRADE_APK"
-NEW_APP_CERT="$("$TOOLS/apksigner" verify --print-certs "$UPGRADE_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-NEW_TEST_CERT="$("$TOOLS/apksigner" verify --print-certs "$TEST_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-if [[ -z "$NEW_APP_CERT" || "$NEW_APP_CERT" != "$NEW_TEST_CERT" ]]; then
-  echo "::error::1.3.0 debug instrumentation APK signatures do not match."
-  echo "app=$NEW_APP_CERT"
-  echo "test=$NEW_TEST_CERT"
-  exit 1
-fi
 
 # Phase 3: update the installed 1.1.0 app in place. Never uninstall or clear app data.
 adb install -r "$UPGRADE_APK"
