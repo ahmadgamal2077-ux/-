@@ -47,6 +47,18 @@ if old_button not in app:
 app = app.replace(old_button, new_button, 1)
 app_file.write_text(app, encoding="utf-8")
 
+# The section-list row includes its ordinal before the dhikr title; match the title as a substring.
+navigation_test = ROOT / "app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
+if navigation_test.exists():
+    test_text = navigation_test.read_text(encoding="utf-8")
+    old_lookup = 'composeRule.onNodeWithText("دعاء الصباح").performClick()'
+    new_lookup = 'composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()'
+    if old_lookup in test_text:
+        test_text = test_text.replace(old_lookup, new_lookup, 1)
+    elif new_lookup not in test_text:
+        raise SystemExit("The morning dhikr UI test selector could not be found")
+    navigation_test.write_text(test_text, encoding="utf-8")
+
 # Keep the in-app version string and the package metadata in sync.
 if verify_file.exists():
     verify = verify_file.read_text(encoding="utf-8")
