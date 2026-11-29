@@ -1,0 +1,41 @@
+name: Inspect Athar 1.3.0 source
+on:
+  push:
+    branches: ["athar/v1.3.0"]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Restore exact current Android source and overlays
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode source-archive/athar-source-v3.tar.gz.b64 > /tmp/athar-source.tar.gz
+          gzip -t /tmp/athar-source.tar.gz
+          tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
+          python3 .github/scripts/apply-native-splash-patch.py
+          cat source-overlay/athar-overlay-v3.part-* | base64 --decode > /tmp/athar-overlay.tar.gz
+          gzip -t /tmp/athar-overlay.tar.gz
+          tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
+          python3 .github/scripts/apply-reader-progress-fix.py
+          test -s athar_android/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt
+          tar -czf /tmp/athar-source-v1.3.0-audit.tar.gz athar_android
+      - name: Publish restored source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: athar-source-v1.3.0-audit
+          path: /tmp/athar-source-v1.3.0-audit.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+      - name: Record source inventory
+        shell: bash
+        run: |
+          {
+            echo "## Athar source inventory"
+            find athar_android/app/src -type f | sort
+            echo "## Database, navigation, and UI entry points"
+            grep -RInE "BackHandler|NavHost|NavController|RoomDatabase|@Database|ProgressEntity|DhikrEntity|Madhhab|Tasbih|المسبحة|أذكار الصباح" athar_android/app/src/main/java 2>/dev/null || true
+          } >> "$GITHUB_STEP_SUMMARY"
