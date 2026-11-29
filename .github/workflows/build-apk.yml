@@ -182,7 +182,7 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            cd athar_android && gradle --no-daemon connectedDebugAndroidTest && test -s "${{ github.workspace }}/apk-diagnostics/athar-release.apk" && adb install --no-incremental "${{ github.workspace }}/apk-diagnostics/athar-release.apk" && adb shell monkey -p com.ahmad.athar 1
+            cd athar_android && gradle --no-daemon connectedDebugAndroidTest && (adb uninstall com.ahmad.athar >/dev/null 2>&1 || true) && test -s "${{ github.workspace }}/apk-diagnostics/athar-release.apk" && adb install --no-incremental "${{ github.workspace }}/apk-diagnostics/athar-release.apk" && adb shell monkey -p com.ahmad.athar 1
 
 
       - name: Upload Android test reports and emulator diagnostics
