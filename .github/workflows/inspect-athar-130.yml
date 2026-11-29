@@ -21,6 +21,8 @@ jobs:
           gzip -t /tmp/athar-overlay.tar.gz
           tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
           python3 .github/scripts/apply-reader-progress-fix.py
+          base64 --decode .github/scripts/apply-ivory-ui-v4.py.gz.b64 | gzip -dc > /tmp/apply-ivory-ui-v4.py
+          python3 /tmp/apply-ivory-ui-v4.py
           test -s athar_android/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt
           tar -czf /tmp/athar-source-v1.3.0-audit.tar.gz athar_android
       - name: Publish restored source snapshot
@@ -35,6 +37,7 @@ jobs:
         run: |
           {
             echo "## Athar source inventory"
+          grep -RInE 'versionCode|versionName|إعادة|أذكار|NavigationBar|Tasbih' athar_android/app/src/main/java athar_android/app/build.gradle.kts 2>/dev/null | head -350
             find athar_android/app/src -type f | sort
             echo "## Database, navigation, and UI entry points"
             grep -RInE "BackHandler|NavHost|NavController|RoomDatabase|@Database|ProgressEntity|DhikrEntity|Madhhab|Tasbih|المسبحة|أذكار الصباح" athar_android/app/src/main/java 2>/dev/null || true
