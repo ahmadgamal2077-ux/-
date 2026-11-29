@@ -49,6 +49,7 @@ PYTESTPATCH
 
 run_instrumentation_tests
 
+capture_state() {
   local out="$1"
   mkdir -p "$out"
   # Query Room through SQLite on-device. Feed SQL via stdin so the remote
