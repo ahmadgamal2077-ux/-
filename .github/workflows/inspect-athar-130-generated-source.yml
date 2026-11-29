@@ -30,9 +30,10 @@ jobs:
             echo "## AtharData.kt lines 215–255"
             nl -ba athar_android/app/src/main/java/com/ahmad/athar/data/AtharData.kt | sed -n '215,255p'
             echo "## Catalog declaration context"
-            grep -n -B 8 -A 10 'listOf\\|Dhikr(' athar_android/app/src/main/java/com/ahmad/athar/data/AtharData.kt | tail -100
+            grep -n -B 8 -A 10 'listOf\\|Dhikr(' athar_android/app/src/main/java/com/ahmad/athar/data/AtharData.kt | tail -100 || true
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload generated source files
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: athar-1.3.0-generated-kotlin-source
