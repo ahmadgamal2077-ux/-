@@ -44,19 +44,24 @@ adb shell am force-stop com.ahmad.athar
 capture_state() {
   local out="$1"
   mkdir -p "$out"
-  # Query Room through Android's own SQLite shell. This avoids copying a live
-  # database file across adb (which can return a non-SQLite stream).
-  adb shell run-as com.ahmad.athar sqlite3 -separator '|' databases/athar_local.db \
-    "SELECT 'P|' || id || '|' || name || '|' || createdAt FROM profiles
-     UNION ALL
-     SELECT 'R|' || profileId || '|' || dhikrId || '|' || count || '|' || completed || '|' || updatedAt FROM dhikr_progress
-     UNION ALL
-     SELECT 'F|' || profileId || '|' || dhikrId FROM favorites
-     UNION ALL
-     SELECT 'A|' || id || '|' || profileId || '|' || title || '|' || text || '|' || target || '|' || createdAt FROM personal_adhkar
-     UNION ALL
-     SELECT 'J|' || profileId || '|' || body || '|' || updatedAt FROM journal_notes
-     ORDER BY 1;" | tr -d '\r' > "$out/room-state.txt"
+  # Query Room through SQLite on-device. Feed SQL via stdin so the remote
+  # Android shell never interprets SQL pipes or UNION keywords as shell syntax.
+  cat > "$out/room-state.sql" <<'SQL'
+SELECT 'P|' || id || '|' || name || '|' || createdAt FROM profiles
+UNION ALL
+SELECT 'R|' || profileId || '|' || dhikrId || '|' || count || '|' || completed || '|' || updatedAt FROM dhikr_progress
+UNION ALL
+SELECT 'F|' || profileId || '|' || dhikrId FROM favorites
+UNION ALL
+SELECT 'A|' || id || '|' || profileId || '|' || title || '|' || text || '|' || target || '|' || createdAt FROM personal_adhkar
+UNION ALL
+SELECT 'J|' || profileId || '|' || body || '|' || updatedAt FROM journal_notes
+ORDER BY 1;
+SQL
+  adb exec-out run-as com.ahmad.athar sqlite3 -separator '|' databases/athar_local.db \
+    < "$out/room-state.sql" > "$out/room-state.txt"
+  tr -d '\r' < "$out/room-state.txt" > "$out/room-state.clean"
+  mv "$out/room-state.clean" "$out/room-state.txt"
   test -s "$out/room-state.txt"
   adb shell run-as com.ahmad.athar sha256sum files/datastore/athar_preferences.preferences_pb \
     | awk '{print $1}' > "$out/preferences-sha256.txt"
