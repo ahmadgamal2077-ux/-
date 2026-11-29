@@ -114,6 +114,7 @@ jobs:
           name: athar-release-v1.3.0
           path: |
             athar_android/app/build/outputs/apk/debug/app-debug.apk
+            athar_android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             athar_android/app/build/outputs/apk/release/app-release.apk
             athar_android/app/build/reports/
             athar_android/app/build/outputs/androidTest-results/
