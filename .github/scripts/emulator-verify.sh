@@ -53,9 +53,25 @@ adb shell am force-stop com.ahmad.athar
 capture_state() {
   local out="$1"
   mkdir -p "$out"
-  # Query Room through SQLite on-device. Feed SQL via stdin so the remote
-  # Android shell never interprets SQL pipes or UNION keywords as shell syntax.
-  cat > "$out/room-state.sql" <<'SQL'
+  # Stop the app before capture and copy the database plus SQLite WAL files
+  # directly from the app sandbox. Parse the copied database on the runner.
+  timeout 30s adb exec-out run-as com.ahmad.athar cat databases/athar_local.db > "$out/athar_local.db"
+  test -s "$out/athar_local.db"
+  for sidecar in athar_local.db-wal athar_local.db-shm; do
+    if timeout 15s adb exec-out run-as com.ahmad.athar cat "databases/$sidecar" > "$out/$sidecar" 2>/dev/null; then
+      test -s "$out/$sidecar" || rm -f "$out/$sidecar"
+    else
+      rm -f "$out/$sidecar"
+    fi
+  done
+  timeout 30s adb exec-out run-as com.ahmad.athar cat files/datastore/athar_preferences.preferences_pb > "$out/athar_preferences.preferences_pb"
+  test -s "$out/athar_preferences.preferences_pb"
+  python3 - "$out" <<'PYROOM'
+import hashlib, json, pathlib, sqlite3, sys
+out = pathlib.Path(sys.argv[1])
+db_path = out / "athar_local.db"
+db = sqlite3.connect(str(db_path))
+query = """
 SELECT 'P|' || id || '|' || name || '|' || createdAt FROM profiles
 UNION ALL
 SELECT 'R|' || profileId || '|' || dhikrId || '|' || count || '|' || completed || '|' || updatedAt FROM dhikr_progress
@@ -65,18 +81,15 @@ UNION ALL
 SELECT 'A|' || id || '|' || profileId || '|' || title || '|' || text || '|' || target || '|' || createdAt FROM personal_adhkar
 UNION ALL
 SELECT 'J|' || profileId || '|' || body || '|' || updatedAt FROM journal_notes
-ORDER BY 1;
-SQL
-  echo "Capturing local Room rows into $out"
-  sql_query="$(cat "$out/room-state.sql")"
-  timeout 60s adb shell "run-as com.ahmad.athar sqlite3 -separator '|' databases/athar_local.db \"$sql_query\"" \
-    > "$out/room-state.txt"
-  tr -d '\r' < "$out/room-state.txt" > "$out/room-state.clean"
-  mv "$out/room-state.clean" "$out/room-state.txt"
-  test -s "$out/room-state.txt"
-  timeout 30s adb shell run-as com.ahmad.athar sha256sum files/datastore/athar_preferences.preferences_pb \
-    | awk '{print $1}' > "$out/preferences-sha256.txt"
-  test -s "$out/preferences-sha256.txt"
+ORDER BY 1
+"""
+rows = [row[0] for row in db.execute(query).fetchall()]
+(out / "room-state.txt").write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+prefs = (out / "athar_preferences.preferences_pb").read_bytes()
+(out / "preferences-sha256.txt").write_text(hashlib.sha256(prefs).hexdigest() + "\\n")
+db.close()
+print(f"Captured {len(rows)} local Room rows from {db_path.name}")
+PYROOM
 }
 
 capture_state /tmp/athar-before-upgrade
