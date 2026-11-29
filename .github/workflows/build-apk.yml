@@ -57,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/verify_source.py
-          gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+          gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease
 
       - name: Inspect APK manifest, alignment, and signing
         working-directory: athar_android
@@ -80,6 +80,30 @@ jobs:
             cat "$GITHUB_WORKSPACE/apk-diagnostics/zipalign.txt"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Sign and verify release APK for device testing
+        working-directory: athar_android
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          RELEASE_DIR="$GITHUB_WORKSPACE/apk-diagnostics"
+          mkdir -p "$RELEASE_DIR"
+          UNSIGNED_APK="$(find "$GITHUB_WORKSPACE/athar_android/app/build/outputs/apk/release" -maxdepth 1 -type f -name '*.apk' ! -name '*metadata*' | head -n 1)"
+          test -n "$UNSIGNED_APK"
+          test -s "$HOME/.android/debug.keystore"
+          "$TOOLS/zipalign" -f -v 4 "$UNSIGNED_APK" "$RELEASE_DIR/athar-release-aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$RELEASE_DIR/athar-release.apk" "$RELEASE_DIR/athar-release-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 33 "$RELEASE_DIR/athar-release.apk" | tee "$RELEASE_DIR/release-signature.txt"
+          "$TOOLS/aapt" dump badging "$RELEASE_DIR/athar-release.apk" | tee "$RELEASE_DIR/release-badging.txt"
+          sha256sum "$RELEASE_DIR/athar-release.apk" | tee "$RELEASE_DIR/release-sha256.txt"
+          {
+            echo "## Release APK"
+            cat "$RELEASE_DIR/release-badging.txt"
+            cat "$RELEASE_DIR/release-signature.txt"
+            cat "$RELEASE_DIR/release-sha256.txt"
+            echo "This is a release-variant APK signed with the runner's temporary debug keystore for device testing."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Enable KVM for the Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -99,9 +123,9 @@ jobs:
           script: |
             test -s "${{ github.workspace }}/athar_android/app/build/outputs/apk/debug/app-debug.apk"
             mkdir -p "${{ github.workspace }}/apk-diagnostics"
-            adb install -r "${{ github.workspace }}/athar_android/app/build/outputs/apk/debug/app-debug.apk" | tee "${{ github.workspace }}/apk-diagnostics/emulator-install.txt"
-            adb shell monkey -p com.ahmad.athar 1 | tee "${{ github.workspace }}/apk-diagnostics/emulator-launch.txt"
-            echo "Android 13 emulator install and launch passed for com.ahmad.athar" | tee -a "${{ github.workspace }}/apk-diagnostics/emulator-install.txt"
+            adb install -r "${{ github.workspace }}/apk-diagnostics/athar-release.apk" | tee "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
+            adb shell monkey -p com.ahmad.athar 1 | tee "${{ github.workspace }}/apk-diagnostics/emulator-launch-release.txt"
+            echo "Android 13 emulator installed and launched the RELEASE variant for com.ahmad.athar" | tee -a "${{ github.workspace }}/apk-diagnostics/emulator-install-release.txt"
 
       - name: Upload debug APK and diagnostics
         if: always()
