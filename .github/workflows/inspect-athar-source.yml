@@ -1,0 +1,57 @@
+name: Inspect Athar source configuration
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Restore source and overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat source-archive/athar-source-v2.part-* | base64 --decode > /tmp/athar-source.tar.gz
+          gzip -t /tmp/athar-source.tar.gz
+          tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
+          cat source-overlay/athar-overlay-v3.part-* | base64 --decode > /tmp/athar-overlay.tar.gz
+          gzip -t /tmp/athar-overlay.tar.gz
+          tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
+          test -f athar_android/app/build.gradle.kts
+
+      - name: Inspect merged-source inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "## Manifest and Gradle configuration" >> "$GITHUB_STEP_SUMMARY"
+          grep -RInE 'debuggable|minSdk|targetSdk|extractNativeLibs|testOnly|applicationId|abiFilters|splits' athar_android/app/src athar_android/app/build.gradle.kts athar_android/build.gradle.kts athar_android/gradle.properties 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+          for f in $(find athar_android/app/src -name AndroidManifest.xml -type f | sort); do
+            {
+              echo ""
+              echo "### $f"
+              sed -n '1,220p' "$f"
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          {
+            echo ""
+            echo "### app/build.gradle.kts"
+            sed -n '1,260p' athar_android/app/build.gradle.kts
+          } >> "$GITHUB_STEP_SUMMARY"
+          tar -czf /tmp/athar-source-inspection.tar.gz athar_android
+
+      - name: Upload restored source tree
+        uses: actions/upload-artifact@v4
+        with:
+          name: athar-source-inspection
+          path: /tmp/athar-source-inspection.tar.gz
+          if-no-files-found: error
+          retention-days: 3
