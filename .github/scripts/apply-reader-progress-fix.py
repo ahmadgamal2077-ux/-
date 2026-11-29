@@ -27,7 +27,7 @@ test_deps = [
 ]
 for dependency in test_deps:
     if dependency not in gradle_new:
-        gradle_new = gradle_new.replace(deps_anchor, dependency + "\\n" + deps_anchor, 1)
+        gradle_new = gradle_new.replace(deps_anchor, dependency + "\n" + deps_anchor, 1)
 gradle_file.write_text(gradle_new, encoding="utf-8")
 
 app = app_file.read_text(encoding="utf-8")
