@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#082f27" />
+  <meta name="description" content="أثر — رفيقك الهادئ للأذكار والورد اليومي." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="أثر | اجعل لذكرك أثرًا" />
+  <meta property="og:description" content="تجربة عربية هادئة للأذكار والورد اليومي على Android." />
+  <title>أثر | اجعل لذكرك أثرًا</title>
+  <style>
+    :root{color-scheme:dark;--bg:#061f1b;--panel:#0c3028;--panel2:#103b30;--green:#1e8b62;--mint:#9bd8bb;--gold:#d9b66b;--ink:#f5f7f1;--muted:#b5c9be;--line:rgba(220,235,222,.13)}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif;line-height:1.85}
+    a{color:inherit;text-decoration:none}
+    .wrap{width:min(1080px,calc(100% - 36px));margin:auto}
+    .topbar{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+    .brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:22px;letter-spacing:.2px}
+    .mark{width:42px;height:42px;border:1px solid rgba(217,182,107,.48);border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#1d7451,#092c25);box-shadow:0 8px 30px rgba(0,0,0,.18)}
+    .mark svg{width:25px;height:25px}
+    .top-note{font-size:13px;color:var(--muted)}
+    .hero{position:relative;overflow:hidden;margin-top:16px;border:1px solid var(--line);border-radius:30px;min-height:470px;padding:clamp(28px,6vw,68px);display:flex;align-items:center;background:radial-gradient(ellipse at 78% 16%,rgba(71,157,174,.24),transparent 34%),radial-gradient(ellipse at 18% 83%,rgba(191,152,77,.16),transparent 31%),linear-gradient(130deg,#0b4435 0%,#082c25 55%,#061f1b 100%);box-shadow:0 25px 80px rgba(0,0,0,.22)}
+    .hero:before,.hero:after{content:"";position:absolute;border:1px solid rgba(217,182,107,.14);border-radius:50%;pointer-events:none}
+    .hero:before{width:390px;height:390px;left:-115px;top:-155px}
+    .hero:after{width:270px;height:270px;left:-55px;top:-95px}
+    .hero-content{position:relative;z-index:1;max-width:640px}
+    .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border:1px solid rgba(217,182,107,.35);border-radius:999px;color:#ead6a7;font-size:13px;background:rgba(7,31,25,.34)}
+    .dot{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+    h1{font-size:clamp(42px,7vw,76px);line-height:1.2;margin:22px 0 12px;font-weight:800;letter-spacing:-1.5px}
+    h1 span{color:#e4c783}
+    .lead{max-width:570px;color:#d0dfd5;font-size:clamp(16px,2.2vw,19px);margin:0 0 26px}
+    .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:15px;padding:13px 22px;font:700 15px Tahoma,Arial,sans-serif}
+    .btn-primary{background:linear-gradient(135deg,#e4c783,#cba45a);color:#17352a;box-shadow:0 10px 26px rgba(194,157,84,.17)}
+    .btn-secondary{border:1px solid rgba(233,241,232,.22);color:#ecf4ed;background:rgba(255,255,255,.04)}
+    .fineprint{font-size:12px;color:#b6c9bc;margin-top:12px}
+    .hero-art{position:absolute;left:7%;top:50%;transform:translateY(-50%);width:220px;height:220px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(225,194,124,.25);background:radial-gradient(circle,rgba(204,174,108,.12),rgba(9,49,39,.18) 62%,transparent 63%);box-shadow:0 0 90px rgba(80,156,125,.12)}
+    .hero-art:before,.hero-art:after{content:"";position:absolute;inset:14px;border:1px solid rgba(225,194,124,.16);border-radius:50%}
+    .hero-art:after{inset:-13px;border-style:dashed;opacity:.45}
+    .hero-art svg{width:105px;height:105px;filter:drop-shadow(0 12px 22px rgba(0,0,0,.2))}
+    section{padding:65px 0 0}
+    .section-head{text-align:center;margin:0 auto 27px;max-width:650px}
+    .section-head h2{font-size:clamp(25px,4vw,34px);margin:0 0 7px}
+    .section-head p{margin:0;color:var(--muted)}
+    .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .card{background:linear-gradient(150deg,rgba(17,59,48,.92),rgba(9,39,33,.94));border:1px solid var(--line);border-radius:21px;padding:23px;min-height:165px}
+    .card-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:rgba(217,182,107,.1);color:#e5c985;border:1px solid rgba(217,182,107,.2);font-size:20px}
+    .card h3{margin:13px 0 4px;font-size:18px}
+    .card p{margin:0;color:var(--muted);font-size:14px}
+    .install{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .step{display:flex;gap:14px;align-items:flex-start;background:rgba(12,48,40,.75);border:1px solid var(--line);border-radius:18px;padding:18px}
+    .num{flex:0 0 32px;height:32px;display:grid;place-items:center;border-radius:11px;background:rgba(217,182,107,.12);color:#e7cb8b;font-weight:800}
+    .step h3{font-size:15px;margin:0 0 3px}
+    .step p{font-size:13px;color:var(--muted);margin:0}
+    .download-panel{margin-top:66px;padding:27px;border-radius:24px;border:1px solid rgba(217,182,107,.23);background:linear-gradient(120deg,rgba(17,74,54,.9),rgba(10,43,36,.95));display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .download-panel h2{margin:0 0 3px;font-size:23px}
+    .download-panel p{margin:0;color:var(--muted);font-size:14px}
+    .tag{font-size:12px;color:#ecd59f;border:1px solid rgba(217,182,107,.35);border-radius:999px;padding:4px 10px;display:inline-block;margin-bottom:9px}
+    footer{padding:40px 0 28px;text-align:center;color:#9eb5a8;font-size:12px}
+    .footer-brand{color:#e1c27d;font-weight:700}
+    @media(max-width:760px){.hero{min-height:490px;padding:30px 24px 205px}.hero-art{left:50%;top:auto;bottom:-24px;transform:translateX(-50%);width:180px;height:180px}.hero-art svg{width:82px;height:82px}.cards{grid-template-columns:1fr}.install{grid-template-columns:1fr}.download-panel{align-items:stretch;flex-direction:column}.download-panel .btn{width:100%}.top-note{max-width:145px;text-align:left;font-size:11px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <header class="wrap topbar">
+    <a class="brand" href="#" aria-label="أثر">
+      <span class="mark" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><path d="M24 39V20" stroke="#E5C783" stroke-width="2.5" stroke-linecap="round"/><path d="M24 27C13 27 9 20 10 10c10-1 17 4 17 14" stroke="#B8E0C8" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 22c0-9 6-15 15-15 1 9-3 16-15 19" stroke="#E5C783" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span>أثر</span>
+    </a>
+    <div class="top-note">مساحة هادئة لذكرك اليومي</div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-content">
+        <div class="eyebrow"><span class="dot"></span> تطبيق أثر · Android</div>
+        <h1 id="hero-title">اجعل لذكرك <span>أثرًا</span></h1>
+        <p class="lead">رفيق عربي هادئ يساعدك على تنظيم أذكارك ووردك اليومي، بواجهة صُممت لتمنح لحظات الذكر مساحة من السكينة.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="downloads/athar-1.4.0.apk" download="Athar-1.4.0.apk"><span aria-hidden="true">↓</span> تحميل أثر 1.4.0</a>
+          <a class="btn btn-secondary" href="#features">اكتشف أثر</a>
+        </div>
+        <p class="fineprint">ملف APK رسمي موقّع · Android 8.0 فأحدث · الحجم نحو 10.7 ميجابايت</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none"><path d="M60 103V51" stroke="#E1C17A" stroke-width="3" stroke-linecap="round"/><path d="M60 77C37 76 26 61 29 38c22-2 37 9 37 31" stroke="#B5DFC4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 59C60 37 75 22 97 23c2 22-8 37-37 43" stroke="#E1C17A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M43 101h34" stroke="#E1C17A" stroke-width="2" stroke-linecap="round" opacity=".7"/></svg>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="section-head">
+        <h2>ذكرٌ أقرب، وهدوءٌ أكثر</h2>
+        <p>أدوات يومية بسيطة، تجمعها تجربة عربية واضحة وهادئة.</p>
+      </div>
+      <div class="cards">
+        <article class="card"><div class="card-icon" aria-hidden="true">۞</div><h3>مكتبة الأذكار</h3><p>مساحة مرتبة للوصول إلى الأذكار وقراءتها بهدوء.</p></article>
+        <article class="card"><div class="card-icon" aria-hidden="true">◉</div><h3>المسبحة الإلكترونية</h3><p>وسيلة بسيطة للتسبيح ومتابعة العدد خلال يومك.</p></article>
+        <article class="card"><div class="card-icon" aria-hidden="true">☼</div><h3>وردك اليومي</h3><p>تابع جلسة القراءة وعد إليها لتواصل وردك.</p></article>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>كيف تثبّت أثر؟</h2>
+        <p>أربع خطوات بسيطة لتثبيت التطبيق على هاتفك.</p>
+      </div>
+      <div class="install">
+        <article class="step"><span class="num">١</span><div><h3>نزّل ملف APK</h3><p>اضغط زر التحميل وسيبدأ تنزيل ملف التطبيق مباشرة.</p></div></article>
+        <article class="step"><span class="num">٢</span><div><h3>افتح الملف</h3><p>بعد اكتمال التنزيل، افتح الملف من إشعاراتك أو مجلد التنزيلات.</p></div></article>
+        <article class="step"><span class="num">٣</span><div><h3>اسمح بالتثبيت عند الطلب</h3><p>قد يطلب Android السماح للمتصفح أو مدير الملفات بتثبيت هذا التطبيق.</p></div></article>
+        <article class="step"><span class="num">٤</span><div><h3>ابدأ رحلتك</h3><p>بعد اكتمال التثبيت، افتح أثر من شاشة هاتفك.</p></div></article>
+      </div>
+    </section>
+
+    <section class="download-panel" aria-label="حالة التحميل">
+      <div>
+        <span class="tag">الإصدار 1.4.0 متاح</span>
+        <h2>ابدأ رحلتك مع أثر</h2>
+        <p>نزّل نسخة Android الرسمية، ثم افتح ملف APK لإتمام التثبيت على هاتفك.</p>
+      </div>
+      <a class="btn btn-primary" href="downloads/athar-1.4.0.apk" download="Athar-1.4.0.apk">↓ تحميل التطبيق</a>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div class="footer-brand">أثر 🍃</div>
+    <div>اجعل لذكرك أثرًا · تطبيق Android</div>
+  </footer>
+</body>
+</html>
