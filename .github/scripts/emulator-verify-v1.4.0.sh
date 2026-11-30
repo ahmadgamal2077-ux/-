@@ -190,6 +190,12 @@ cp "$WORKSPACE/.github/scripts/AtharNavigationTest-v1.4.0.kt" "$ATHAR/app/src/an
 (
   cd "$ATHAR"
   grep -q 'versionName = "1.4.0"' app/build.gradle.kts
+  echo "=== DIAGNOSTIC: completed-section verifier ==="
+  grep -ni -E -C 8 'completed.*section|section.*completed|new section round' scripts/verify_source.py | head -120 || true
+  echo "=== DIAGNOSTIC: generated section opener ==="
+  grep -n -A16 -B5 'onOpenSection = { id ->' app/src/main/java/com/ahmad/athar/ui/AtharApp.kt || true
+  echo "=== DIAGNOSTIC: section reset implementation ==="
+  grep -R -n -A18 -B4 'resetCurrentSection' app/src/main/java || true
   python3 scripts/verify_source.py
   gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease
 )
