@@ -145,6 +145,7 @@ Path("/tmp/apply-athar-1.4.0.py").write_text(patch, encoding="utf-8")
 PYPATCH
 python3 -m py_compile /tmp/apply-athar-1.4.0.py
 python3 /tmp/apply-athar-1.4.0.py "$ATHAR"
+python3 "$WORKSPACE/.github/scripts/apply-athar-icon-only.py" "$ATHAR"
 
 # A completed section begins a new round only for that section when reopened.
 python3 - "$ATHAR/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt" <<'PYRESTART'
