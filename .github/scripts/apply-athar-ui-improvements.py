@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Finalize Athar 1.4.0 requested UX behavior and preserve upgrade compatibility."""
 from pathlib import Path
+import re
 import sys
 
 workspace = Path.cwd()
@@ -55,19 +56,11 @@ ui = replace_once(
     '                Text("اختر الذكر لبدء القراءة", fontSize = 11.sp, color = Color(0xFFE1E2DA))',
     "replace section toolbar helper text",
 )
-manual_dialog = (
-    '\n    if (confirmReset) AlertDialog(\n'
-    '        onDismissRequest = { confirmReset = false },\n'
-    '        title = { Text("إعادة ' + '\n'
-    '        text = { Text("سيُعاد تقدم هذا القسم وحده إلى البداية. لن تتأثر مفضلاتك أو ملاحظاتك أو بقية الأقسام.") },\n'
-    '        confirmButton = { TextButton(onClick = { confirmReset = false; onReset() }) { Text("تأكيد الإعادة") } },\n'
-    '        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("إلغاء") } }\n'
-    '    )\n'
-)
-if manual_dialog in ui:
-    ui = ui.replace(manual_dialog, '\n', 1)
-elif 'confirmReset' in ui or 'إعادة الورد' in ui:
-    raise SystemExit("A manual section-reset control remains in AtharApp.kt")
+manual_pattern = re.compile(r'\n\s*if \(confirmReset\) AlertDialog\([\s\S]*?\n\s*\)\n')
+ui, removed_dialog = manual_pattern.subn('\n', ui, count=1)
+if removed_dialog != 1:
+    if 'confirmReset' in ui or 'إعادة الورد' in ui:
+        raise SystemExit("A manual section-reset control remains in AtharApp.kt")
 ui = replace_once(
     ui,
     '    onBackToSection: () -> Unit,\n    onReset: () -> Unit,\n    onHome: () -> Unit',
