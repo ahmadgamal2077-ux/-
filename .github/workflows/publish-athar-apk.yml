@@ -49,7 +49,7 @@ jobs:
           test -s "$APK_SOURCE"
           mkdir -p docs/downloads
           install -m 0644 "$APK_SOURCE" docs/downloads/athar-1.4.0.apk
-          printf '%s  %s\\n' "18801d82f6c7f0b6d7d1ea191c645db4d4106b392100eeae53944f043ec71022" "docs/downloads/athar-1.4.0.apk" | sha256sum --check -
+          echo "18801d82f6c7f0b6d7d1ea191c645db4d4106b392100eeae53944f043ec71022  docs/downloads/athar-1.4.0.apk" | sha256sum --check -
           printf '%s\\n' "18801d82f6c7f0b6d7d1ea191c645db4d4106b392100eeae53944f043ec71022" > docs/downloads/athar-1.4.0.sha256
           touch docs/.nojekyll
           ls -lh docs/downloads/athar-1.4.0.apk
