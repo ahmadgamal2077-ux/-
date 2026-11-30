@@ -38,6 +38,13 @@ class AtharNavigationTest {
     private fun hasText(value: String): Boolean =
         composeRule.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty()
 
+    private fun pressBackOnMainThread() {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeRule.waitForIdle()
+    }
+
     private fun ensureHome() {
         composeRule.waitForIdle()
         composeRule.waitUntil(15_000) {
