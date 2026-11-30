@@ -81,56 +81,18 @@ adb install -r -t "$BASE_TEST_APK"
 run_instrumentation "1.3.0 baseline"
 capture_state /tmp/athar-v1.3-state
 
-# Rebuild the five 1.4.0 brand assets from the validated 1.3.0 resource bundle.
-# The base backgrounds are already WebP. Convert the original transparent PNG marks
-# directly to WebP here instead of stitching a pre-compressed ZIP from text chunks.
-ASSET_SOURCE="$ATHAR/app/src/main/res/drawable-nodpi"
-export ATHAR_ASSET_SOURCE="$ASSET_SOURCE"
+# Restore each independently validated WebP resource from the branch assets directory.
+# Avoid a combined ZIP so one damaged chunk cannot corrupt unrelated artwork.
 mkdir -p /tmp/assets
-cp "$ASSET_SOURCE/athar_home_background.webp" /tmp/assets/athar_home_background.webp
-cp "$ASSET_SOURCE/athar_reader_background.webp" /tmp/assets/athar_reader_background.webp
-python3 - <<'PYASSETS'
-import importlib.util
-import os
-import subprocess
-import sys
-from pathlib import Path
-if importlib.util.find_spec("PIL") is None:
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "--user", "Pillow"])
-from PIL import Image
-source = Path(os.environ["ATHAR_ASSET_SOURCE"])
-output = Path("/tmp/assets")
-conversions = (
-    ("athar_logo.png", "athar_logo.webp", (190, 340)),
-    ("athar_launcher_foreground.png", "athar_launcher_foreground.webp", (192, 192)),
-    ("athar_splash_logo.png", "athar_splash_logo.webp", (432, 432)),
-)
-for original, target, size in conversions:
-    with Image.open(source / original) as image:
-        image = image.convert("RGBA")
-        if image.size != size:
-            image = image.resize(size, Image.Resampling.LANCZOS)
-        image.save(output / target, format="WEBP", quality=94, method=6)
-for name in (
-    "athar_home_background.webp",
-    "athar_reader_background.webp",
-    "athar_logo.webp",
-    "athar_launcher_foreground.webp",
-    "athar_splash_logo.webp",
-):
-    path = output / name
-    with Image.open(path) as image:
-        image.load()
-    print(f"Prepared {name}: {path.stat().st_size} bytes")
-PYASSETS
-for asset in /tmp/assets/*.webp; do
-  base64 -w0 "$asset" > "$asset.b64"
+for name in athar_home_background athar_reader_background athar_logo athar_launcher_foreground athar_splash_logo; do
+  encoded="$WORKSPACE/.github/scripts/assets/$name.webp.b64"
+  decoded="/tmp/assets/$name.webp"
+  test -s "$encoded"
+  cp "$encoded" "$decoded.b64"
+  base64 --decode "$encoded" > "$decoded"
+  test -s "$decoded"
+  file "$decoded"
 done
-test -s /tmp/assets/athar_home_background.webp.b64
-test -s /tmp/assets/athar_reader_background.webp.b64
-test -s /tmp/assets/athar_logo.webp.b64
-test -s /tmp/assets/athar_launcher_foreground.webp.b64
-test -s /tmp/assets/athar_splash_logo.webp.b64
 
 # Unpack the source transformer and tolerate the 1.3.0 personal-wird UI scaffold.
 python3 - <<'PYPATCH'
