@@ -81,16 +81,44 @@ adb install -r -t "$BASE_TEST_APK"
 run_instrumentation "1.3.0 baseline"
 capture_state /tmp/athar-v1.3-state
 
-# Restore each independently validated WebP resource from the branch assets directory.
-# Avoid a combined ZIP so one damaged chunk cannot corrupt unrelated artwork.
-mkdir -p /tmp/assets
+# Restore the five approved WebP assets from the chunked ZIP bundle.
+# The standalone home-background base64 text is intentionally not used: it was
+# truncated in Git history. Reassemble and validate the complete artwork archive.
+ASSET_BUNDLE_B64=/tmp/athar-brand-assets.zip.b64
+ASSET_BUNDLE=/tmp/athar-brand-assets.zip
+ASSET_DIR=/tmp/athar-brand-assets
+cat \
+  "$WORKSPACE/.github/scripts/asset-parts/part-00" \
+  "$WORKSPACE/.github/scripts/asset-parts/part-01" \
+  "$WORKSPACE/.github/scripts/asset-parts/part-02a" \
+  "$WORKSPACE/.github/scripts/asset-parts/part-02b" \
+  "$WORKSPACE/.github/scripts/asset-parts/part-03" \
+  "$WORKSPACE/.github/scripts/asset-parts/part-04" \
+  "$WORKSPACE/.github/scripts/asset-parts/part-05" \
+  "$WORKSPACE/.github/scripts/asset-parts/part-06" \
+  "$WORKSPACE/.github/scripts/asset-parts/part-07" > "$ASSET_BUNDLE_B64"
+base64 --decode "$ASSET_BUNDLE_B64" > "$ASSET_BUNDLE"
+unzip -tq "$ASSET_BUNDLE"
+mkdir -p "$ASSET_DIR" /tmp/assets
+unzip -oq "$ASSET_BUNDLE" -d "$ASSET_DIR"
+
 for name in athar_home_background athar_reader_background athar_logo athar_launcher_foreground athar_splash_logo; do
-  encoded="$WORKSPACE/.github/scripts/assets/$name.webp.b64"
+  source_asset="$ASSET_DIR/$name.webp"
   decoded="/tmp/assets/$name.webp"
-  test -s "$encoded"
-  cp "$encoded" "$decoded.b64"
-  base64 --decode "$encoded" > "$decoded"
-  test -s "$decoded"
+  test -s "$source_asset"
+  cp "$source_asset" "$decoded"
+  python3 - "$decoded" <<'PYWEBP'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+data = p.read_bytes()
+if len(data) < 16 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+    raise SystemExit(f"Invalid or incomplete WebP artwork: {p}")
+declared = int.from_bytes(data[4:8], "little") + 8
+if declared != len(data):
+    raise SystemExit(f"WebP length mismatch for {p}: header={declared}, actual={len(data)}")
+print(f"Validated {p.name}: {len(data)} bytes")
+PYWEBP
   file "$decoded"
 done
 
