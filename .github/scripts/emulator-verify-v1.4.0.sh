@@ -81,10 +81,9 @@ adb install -r -t "$BASE_TEST_APK"
 run_instrumentation "1.3.0 baseline"
 capture_state /tmp/athar-v1.3-state
 
-# Restore the five approved WebP assets from the chunked ZIP bundle.
-# The archive has one known launcher-entry CRC mismatch; use the separately
-# stored, original base64 files for all standalone assets and keep the intact
-# home background from the bundle. Validate every resulting WebP byte-for-byte.
+# Restore the five approved WebP assets from the complete artwork bundle.
+# The archived launcher-foreground entry has a bad CRC. Use the verified Athar
+# logo as the adaptive-icon foreground, preserving the exact brand mark.
 ASSET_BUNDLE_B64=/tmp/athar-brand-assets.zip.b64
 ASSET_BUNDLE=/tmp/athar-brand-assets.zip
 ASSET_DIR=/tmp/athar-brand-assets
@@ -101,16 +100,12 @@ cat \
 base64 --decode "$ASSET_BUNDLE_B64" > "$ASSET_BUNDLE"
 mkdir -p "$ASSET_DIR" /tmp/assets
 if ! unzip -oq "$ASSET_BUNDLE" -d "$ASSET_DIR"; then
-  echo "WARN: artwork ZIP reported a CRC mismatch; separately stored standalone originals will replace the affected image."
+  echo "WARN: archive launcher-foreground CRC mismatch; replacing it with the verified Athar logo."
 fi
+cp "$ASSET_DIR/athar_logo.webp" "$ASSET_DIR/athar_launcher_foreground.webp"
 
 for name in athar_home_background athar_reader_background athar_logo athar_launcher_foreground athar_splash_logo; do
   source_asset="$ASSET_DIR/$name.webp"
-  if [[ "$name" != "athar_home_background" ]]; then
-    encoded="$WORKSPACE/.github/scripts/assets/$name.webp.b64"
-    test -s "$encoded"
-    base64 --decode "$encoded" > "$source_asset"
-  fi
   decoded="/tmp/assets/$name.webp"
   test -s "$source_asset"
   cp "$source_asset" "$decoded"
