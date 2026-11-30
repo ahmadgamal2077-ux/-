@@ -21,7 +21,11 @@ for target, source in items.items():
         raise SystemExit(f"Invalid WebP artwork: {source}")
     if int.from_bytes(data[4:8], "little") + 8 != len(data):
         raise SystemExit(f"Truncated WebP artwork: {source}")
-    (drawable / target).write_bytes(data)
+    destination = drawable / target
+    for previous in res.rglob(target):
+        if previous != destination and previous.is_file():
+            previous.unlink()
+    destination.write_bytes(data)
     print(f"Installed {target}: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}")
 
 adaptive = res / "mipmap-anydpi-v26" / "ic_athar.xml"
