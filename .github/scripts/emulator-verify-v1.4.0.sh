@@ -85,13 +85,20 @@ capture_state /tmp/athar-v1.3-state
 # The base backgrounds are already WebP. Convert the original transparent PNG marks
 # directly to WebP here instead of stitching a pre-compressed ZIP from text chunks.
 ASSET_SOURCE="$ATHAR/app/src/main/res/drawable-nodpi"
+export ATHAR_ASSET_SOURCE="$ASSET_SOURCE"
 mkdir -p /tmp/assets
 cp "$ASSET_SOURCE/athar_home_background.webp" /tmp/assets/athar_home_background.webp
 cp "$ASSET_SOURCE/athar_reader_background.webp" /tmp/assets/athar_reader_background.webp
 python3 - <<'PYASSETS'
+import importlib.util
+import os
+import subprocess
+import sys
 from pathlib import Path
+if importlib.util.find_spec("PIL") is None:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "--user", "Pillow"])
 from PIL import Image
-source = Path("$ASSET_SOURCE")
+source = Path(os.environ["ATHAR_ASSET_SOURCE"])
 output = Path("/tmp/assets")
 conversions = (
     ("athar_logo.png", "athar_logo.webp", (190, 340)),
