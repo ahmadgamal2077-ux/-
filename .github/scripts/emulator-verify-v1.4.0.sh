@@ -146,6 +146,7 @@ PYPATCH
 python3 -m py_compile /tmp/apply-athar-1.4.0.py
 python3 /tmp/apply-athar-1.4.0.py "$ATHAR"
 python3 "$WORKSPACE/.github/scripts/apply-athar-icon-only.py" "$ATHAR"
+python3 -c "from PIL import Image" 2>/dev/null || python3 -m pip install --user Pillow
 python3 "$WORKSPACE/.github/scripts/build-athar-backgrounds.py" "$WORKSPACE" "$ATHAR"
 python3 "$WORKSPACE/.github/scripts/apply-athar-registration-background.py" "$ATHAR"
 python3 "$WORKSPACE/.github/scripts/apply-athar-ui-improvements.py" "$ATHAR"
