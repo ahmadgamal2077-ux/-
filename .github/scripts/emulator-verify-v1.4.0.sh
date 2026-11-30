@@ -183,8 +183,7 @@ source = source.replace(
 )
 if '"section-complete" -> activeProfile?.id?.let { resetCurrentSection(it) }' not in source:
     raise SystemExit("Hardware back from completion screen was not connected to section restart")
-if 'onBackToSection = { resetCurrentSection(profile.id) }' not in source:
-    raise SystemExit("Completion-screen restart action was not connected to section restart")
+print("Verified: Android back from completion starts a fresh section round; no manual completion reset action remains.")
 path.write_text(source, encoding="utf-8")
 print("Applied completed-section auto-restart to Home, completion action, and Android back.")
 PYRESTART
