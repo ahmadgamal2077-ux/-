@@ -12,7 +12,7 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -52,6 +52,13 @@ jobs:
           echo "18801d82f6c7f0b6d7d1ea191c645db4d4106b392100eeae53944f043ec71022  docs/downloads/athar-1.4.0.apk" | sha256sum --check -
           printf '%s\\n' "18801d82f6c7f0b6d7d1ea191c645db4d4106b392100eeae53944f043ec71022" > docs/downloads/athar-1.4.0.sha256
           touch docs/.nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/downloads/athar-1.4.0.apk docs/downloads/athar-1.4.0.sha256 docs/.nojekyll
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish signed Athar 1.4.0 APK"
+            git push origin HEAD:athar/v1.4.0
+          fi
           ls -lh docs/downloads/athar-1.4.0.apk
 
       - name: Configure GitHub Pages
