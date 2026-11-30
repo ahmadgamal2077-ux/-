@@ -122,6 +122,8 @@ if declared != len(data):
 print(f"Validated {p.name}: {len(data)} bytes")
 PYWEBP
   file "$decoded"
+  base64 --wrap=0 "$decoded" > "$decoded.b64"
+  test -s "$decoded.b64"
 done
 
 # Unpack the source transformer and tolerate the 1.3.0 personal-wird UI scaffold.
