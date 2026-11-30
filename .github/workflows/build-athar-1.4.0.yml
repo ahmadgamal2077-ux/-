@@ -121,6 +121,7 @@ jobs:
             athar_android/app/build/outputs/apk/release/app-release.apk
             athar_android/app/build/reports/
             athar_android/app/build/outputs/androidTest-results/
+            athar-1.4.0-source.tar.gz
             apk-diagnostics/
           if-no-files-found: warn
           retention-days: 14

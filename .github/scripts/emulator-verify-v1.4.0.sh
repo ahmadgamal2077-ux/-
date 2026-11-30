@@ -188,6 +188,8 @@ PYRESTART
 # Install the stable 1.4.0 UI tests. The 1.3.0 baseline already seeded
 # all morning progress and independent evening/favorite/personal/journal data.
 cp "$WORKSPACE/.github/scripts/AtharNavigationTest-v1.4.0.kt" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
+# Export fully transformed Android source for subsequent UI and progress work.
+tar -czf "$WORKSPACE/athar-1.4.0-source.tar.gz" -C "$WORKSPACE" athar_android
 (
   cd "$ATHAR"
   grep -q 'versionName = "1.4.0"' app/build.gradle.kts
