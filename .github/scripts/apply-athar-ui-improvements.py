@@ -92,14 +92,17 @@ ui = replace_once(
 )
 if 'إعادة الورد' in ui or 'عرض الأذكار مرة أخرى' in ui or 'confirmReset' in ui:
     raise SystemExit("Manual section restart affordance was not fully removed")
-ui = replace_once(
-    ui,
-    '        Text("تقبّل الله منك، وعد متى أحببت. لا شيء هنا يستحق الاستعجال.", color = Color(0xFFE4E7DE), textAlign = TextAlign.Center, lineHeight = 25.sp)\\n',
-    '        Text("تقبّل الله منك، وعد متى أحببت. لا شيء هنا يستحق الاستعجال.", color = Color(0xFFE4E7DE), textAlign = TextAlign.Center, lineHeight = 25.sp)\\n'
-    '        Spacer(Modifier.height(8.dp))\\n'
-    '        Text("عند عودتك إلى هذا القسم من الرئيسية سيبدأ ورد جديد تلقائيًا", color = Color(0xFFD6B87A), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)\\n',
-    "explain automatic section restart",
+restart_explanation = (
+    '        Text("عند عودتك إلى هذا القسم من الرئيسية سيبدأ ورد جديد تلقائيًا", color = Color(0xFFD6B87A), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)\\n'
+    '        Spacer(Modifier.height(16.dp))\\n'
 )
+if 'عند عودتك إلى هذا القسم من الرئيسية سيبدأ ورد جديد تلقائيًا' not in ui:
+    home_button_anchor = 'Button(onClick = onHome,'
+    button_position = ui.find(home_button_anchor)
+    if button_position < 0:
+        raise SystemExit("Could not find the completion-screen Home button for the restart explanation")
+    line_start = ui.rfind('\\n', 0, button_position) + 1
+    ui = ui[:line_start] + restart_explanation + ui[line_start:]
 if 'عند عودتك إلى هذا القسم من الرئيسية سيبدأ ورد جديد تلقائيًا' not in ui:
     raise SystemExit("Automatic restart explanation is missing")
 ui_path.write_text(ui, encoding="utf-8")
