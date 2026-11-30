@@ -81,13 +81,43 @@ adb install -r -t "$BASE_TEST_APK"
 run_instrumentation "1.3.0 baseline"
 capture_state /tmp/athar-v1.3-state
 
-# Reconstruct only the brand assets committed to the isolated 1.4.0 branch.
-mkdir -p /tmp/athar-asset-parts /tmp/assets
-cat "$WORKSPACE"/.github/scripts/asset-parts/part-* > /tmp/athar-assets.zip.b64
-base64 --decode /tmp/athar-assets.zip.b64 > /tmp/athar-assets.zip
-unzip -q -o /tmp/athar-assets.zip -d /tmp/athar-asset-parts
-for asset in /tmp/athar-asset-parts/*; do
-  base64 -w0 "$asset" > "/tmp/assets/$(basename "$asset").b64"
+# Rebuild the five 1.4.0 brand assets from the validated 1.3.0 resource bundle.
+# The base backgrounds are already WebP. Convert the original transparent PNG marks
+# directly to WebP here instead of stitching a pre-compressed ZIP from text chunks.
+ASSET_SOURCE="$ATHAR/app/src/main/res/drawable-nodpi"
+mkdir -p /tmp/assets
+cp "$ASSET_SOURCE/athar_home_background.webp" /tmp/assets/athar_home_background.webp
+cp "$ASSET_SOURCE/athar_reader_background.webp" /tmp/assets/athar_reader_background.webp
+python3 - <<'PYASSETS'
+from pathlib import Path
+from PIL import Image
+source = Path("$ASSET_SOURCE")
+output = Path("/tmp/assets")
+conversions = (
+    ("athar_logo.png", "athar_logo.webp", (190, 340)),
+    ("athar_launcher_foreground.png", "athar_launcher_foreground.webp", (192, 192)),
+    ("athar_splash_logo.png", "athar_splash_logo.webp", (432, 432)),
+)
+for original, target, size in conversions:
+    with Image.open(source / original) as image:
+        image = image.convert("RGBA")
+        if image.size != size:
+            image = image.resize(size, Image.Resampling.LANCZOS)
+        image.save(output / target, format="WEBP", quality=94, method=6)
+for name in (
+    "athar_home_background.webp",
+    "athar_reader_background.webp",
+    "athar_logo.webp",
+    "athar_launcher_foreground.webp",
+    "athar_splash_logo.webp",
+):
+    path = output / name
+    with Image.open(path) as image:
+        image.load()
+    print(f"Prepared {name}: {path.stat().st_size} bytes")
+PYASSETS
+for asset in /tmp/assets/*.webp; do
+  base64 -w0 "$asset" > "$asset.b64"
 done
 test -s /tmp/assets/athar_home_background.webp.b64
 test -s /tmp/assets/athar_reader_background.webp.b64
