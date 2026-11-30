@@ -41,9 +41,23 @@ class AtharNavigationTest {
     private fun returnHomeIfNeeded() {
         repeat(4) {
             if (hasText("أهلًا بك في أثر")) return
-            composeRule.activity.onBackPressedDispatcher.onBackPressed()
-            composeRule.waitForIdle()
+            if (hasText("الرئيسية")) {
+                composeRule.onNodeWithText("الرئيسية", substring = false).performClick()
+                composeRule.waitForIdle()
+            } else {
+                composeRule.activityRule.scenario.onActivity { activity ->
+                    activity.onBackPressedDispatcher.onBackPressed()
+                }
+                composeRule.waitForIdle()
+            }
         }
+    }
+
+    private fun pressBackOnMainThread() {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeRule.waitForIdle()
     }
 
     private fun ensureHome() {
@@ -111,10 +125,10 @@ class AtharNavigationTest {
         composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("التكرار") }
-        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        pressBackOnMainThread()
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("أذكار القسم") }
-        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        pressBackOnMainThread()
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("أهلًا بك في أثر") }
         composeRule.onNodeWithText("مساحات الذكر").assertIsDisplayed()
