@@ -163,7 +163,8 @@ replacement = (
     f"{i}    scope.launch {{ context.atharDataStore.edit {{ it[AtharPreferences.lastSection(profile.id)] = id }} }}\n"
     f"{i}    val items = AtharCatalog.forSection(id)\n"
     f"{i}    val completed = items.isNotEmpty() && items.all {{ (progress[it.id] ?: 0) >= it.target }}\n"
-    f"{i}    if (completed) resetCurrentSection(profile.id) else page = \"section\"\n"
+    f"{i}    if (completed) resetCurrentSection(profile.id)\n"
+    f"{i}    page = \"section\"\n"
     f"{i}}},"
 )
 source = source[:match.start()] + replacement + source[match.end():]
