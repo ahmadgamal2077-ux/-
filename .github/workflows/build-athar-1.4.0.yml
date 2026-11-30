@@ -1,6 +1,8 @@
-name: Build Athar Android 1.4.0
+name: Build Athar Android 1.4.1
 
 on:
+  push:
+    branches: ["athar/v1.4.0"]
   workflow_dispatch:
 
 permissions:
@@ -8,7 +10,7 @@ permissions:
 
 jobs:
   build-release:
-    name: Build and upgrade-test Athar 1.3.0 → 1.4.0
+    name: Build and upgrade-test Athar 1.3.0 → 1.4.1
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -95,7 +97,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run direct 1.3.0 → 1.4.0 update, data-retention, UI, and release tests
+      - name: Run direct 1.3.0 → 1.4.1 update, data-retention, UI, and release tests
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 50
         with:
@@ -106,13 +108,13 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            bash "$GITHUB_WORKSPACE/.github/scripts/emulator-verify-v1.4.0.sh"
+            bash "$GITHUB_WORKSPACE/.github/scripts/emulator-verify-v1.4.1.sh"
 
       - name: Upload APK, screenshots, diagnostics, and test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: athar-release-v1.4.0
+          name: athar-release-v1.4.1
           path: |
             athar_android/app/build/outputs/apk/debug/app-debug.apk
             athar_android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
