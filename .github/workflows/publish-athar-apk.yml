@@ -1,0 +1,67 @@
+name: Publish Athar download page
+
+on:
+  push:
+    branches:
+      - athar/v1.4.0
+    paths:
+      - ".github/workflows/publish-athar-apk.yml"
+      - "docs/index.html"
+      - "docs/downloads/**"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: athar-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out the Athar landing page
+        uses: actions/checkout@v4
+        with:
+          ref: athar/v1.4.0
+
+      - name: Download the validated Athar 1.4.0 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: athar-release-v1.4.0
+          repository: ${{ github.repository }}
+          run-id: 46380977014
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/athar-build
+
+      - name: Install and verify the signed release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_SOURCE="/tmp/athar-build/apk-diagnostics/athar-1.4.0.apk"
+          test -s "$APK_SOURCE"
+          mkdir -p docs/downloads
+          install -m 0644 "$APK_SOURCE" docs/downloads/athar-1.4.0.apk
+          printf '%s  %s\\n' "18801d82f6c7f0b6d7d1ea191c645db4d4106b392100eeae53944f043ec71022" "docs/downloads/athar-1.4.0.apk" | sha256sum --check -
+          printf '%s\\n' "18801d82f6c7f0b6d7d1ea191c645db4d4106b392100eeae53944f043ec71022" > docs/downloads/athar-1.4.0.sha256
+          touch docs/.nojekyll
+          ls -lh docs/downloads/athar-1.4.0.apk
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the complete Athar website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Publish the website
+        id: deployment
+        uses: actions/deploy-pages@v4
