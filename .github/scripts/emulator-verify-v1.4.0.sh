@@ -146,7 +146,45 @@ PYPATCH
 python3 -m py_compile /tmp/apply-athar-1.4.0.py
 python3 /tmp/apply-athar-1.4.0.py "$ATHAR"
 python3 "$WORKSPACE/.github/scripts/apply-athar-icon-only.py" "$ATHAR"
-cp "$WORKSPACE/.github/scripts/assets/athar_registration_background.webp" "$ATHAR/app/src/main/res/drawable-nodpi/athar_registration_background.webp"
+# Upscale the bundled backdrops for modern phone displays and prepare a
+# coordinated registration scene without adding runtime network dependencies.
+python3 -m pip install --quiet --disable-pip-version-check Pillow==10.4.0
+python3 - "$ATHAR/app/src/main/res/drawable-nodpi" <<'PYUPSCALE'
+from pathlib import Path
+from PIL import Image, ImageEnhance, ImageFilter
+import sys
+
+out = Path(sys.argv[1])
+out.mkdir(parents=True, exist_ok=True)
+sources = {
+    "athar_home_background.webp": Path("/tmp/assets/athar_home_background.webp"),
+    "athar_reader_background.webp": Path("/tmp/assets/athar_reader_background.webp"),
+}
+for name, source in sources.items():
+    if not source.is_file():
+        raise SystemExit(f"Missing source backdrop: {source}")
+    image = Image.open(source).convert("RGB")
+    image = image.resize((720, 1517), Image.Resampling.LANCZOS)
+    image = image.filter(ImageFilter.UnsharpMask(radius=1.0, percent=55, threshold=4))
+    image.save(out / name, "WEBP", quality=86, method=6)
+    print(f"PASS: {name} raised to 720x1517")
+
+# Reuse the same branded garden photograph for registration, but soften its
+# contrast and warm the highlights so the profile form remains the focal point.
+registration = Image.open(out / "athar_home_background.webp").convert("RGB")
+registration = ImageEnhance.Brightness(registration).enhance(1.07)
+registration = ImageEnhance.Color(registration).enhance(0.93)
+warm = Image.new("RGB", registration.size, (248, 231, 190))
+registration = Image.blend(registration, warm, 0.045)
+registration = registration.filter(ImageFilter.UnsharpMask(radius=0.9, percent=45, threshold=5))
+registration.save(out / "athar_registration_background.webp", "WEBP", quality=86, method=6)
+print("PASS: athar_registration_background.webp raised to 720x1517")
+for name in ("athar_home_background.webp", "athar_reader_background.webp", "athar_registration_background.webp"):
+    path = out / name
+    with Image.open(path) as image:
+        if image.size != (720, 1517):
+            raise SystemExit(f"Unexpected backdrop dimensions for {name}: {image.size}")
+PYUPSCALE
 python3 "$WORKSPACE/.github/scripts/apply-athar-registration-background.py" "$ATHAR"
 python3 "$WORKSPACE/.github/scripts/apply-athar-ui-improvements.py" "$ATHAR"
 
@@ -228,6 +266,12 @@ for attempt in $(seq 1 20); do
   fi
   sleep 1
 done
+home_xml="$(adb shell cat /sdcard/window.xml 2>/dev/null || true)"
+if ! grep -q "أقسام الأذكار" <<< "$home_xml"; then
+  echo "::error::Athar did not reach the dashboard after launch."
+  printf '%s\\n' "$home_xml"
+  exit 1
+fi
 sleep 1
 
 mkdir -p "$WORKSPACE/apk-diagnostics"
