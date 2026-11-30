@@ -183,23 +183,8 @@ for line in imports:
 if "@FixMethodOrder(MethodSorters.NAME_ASCENDING)" not in source:
     source = source.replace("@RunWith(AndroidJUnit4::class)", "@RunWith(AndroidJUnit4::class)\n@FixMethodOrder(MethodSorters.NAME_ASCENDING)", 1)
 
-if "private fun returnHomeIfNeeded()" not in source:
-    helper = """    private fun returnHomeIfNeeded() {
-        repeat(4) {
-            if (hasText("أهلًا بك في أثر")) return
-            if (hasText("الرئيسية")) {
-                composeRule.onNodeWithText("الرئيسية", substring = false).performClick()
-                composeRule.waitForIdle()
-            } else {
-                composeRule.activityRule.scenario.onActivity { activity ->
-                    activity.onBackPressedDispatcher.onBackPressed()
-                }
-                composeRule.waitForIdle()
-            }
-        }
-    }
-
-    private fun pressBackOnMainThread() {
+if "private fun pressBackOnMainThread()" not in source:
+    helper = """    private fun pressBackOnMainThread() {
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.onBackPressedDispatcher.onBackPressed()
         }
@@ -208,10 +193,25 @@ if "private fun returnHomeIfNeeded()" not in source:
 
 """
     source = source.replace("    private fun ensureHome() {", helper + "    private fun ensureHome() {", 1)
-if "private fun ensureHome() {" in source and "returnHomeIfNeeded()" not in source[source.find("private fun ensureHome() {"):source.find("private fun ensureHome() {")+160]:
-    source = source.replace("composeRule.activity.onBackPressedDispatcher.onBackPressed()", "pressBackOnMainThread()")
-source = source.replace("    private fun ensureHome() {", "    private fun ensureHome() {\n        returnHomeIfNeeded()", 1)
 
+source = source.replace("composeRule.activity.onBackPressedDispatcher.onBackPressed()", "pressBackOnMainThread()")
+old_home = """    private fun ensureHome() {
+        composeRule.waitUntil(15_000) {
+            hasText("أهلًا بك في أثر") || hasText("ابدأ رحلتك") || hasText("إنشاء ملف جديد")
+        }"""
+new_home = """    private fun ensureHome() {
+        composeRule.waitForIdle()
+        composeRule.waitUntil(15_000) {
+            hasText("أهلًا بك في أثر") || hasText("الرئيسية") || hasText("ابدأ رحلتك") || hasText("إنشاء ملف جديد")
+        }
+        if (!hasText("أهلًا بك في أثر") && hasText("الرئيسية")) {
+            composeRule.onNodeWithText("الرئيسية", substring = false).performClick()
+            composeRule.waitForIdle()
+            composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد") }
+        }"""
+if old_home not in source:
+    raise SystemExit("Could not locate ensureHome block for Compose readiness fix")
+source = source.replace(old_home, new_home, 1)
 seed_helper = """    private fun seedMorningAsCompleteAndReload() {
         val context = composeRule.activity.applicationContext
         runBlocking {
