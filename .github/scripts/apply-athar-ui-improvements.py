@@ -56,8 +56,8 @@ ui = replace_once(
     "replace section toolbar helper text",
 )
 manual_pattern = re.compile(r'\n\s*if \(confirmReset\) AlertDialog\([\s\S]*?\n\s*\)\n')
-ui, removed_dialog = manual_pattern.subn('\n', ui, count=1)
-if removed_dialog != 1 and ('confirmReset' in ui or 'إعادة الورد' in ui):
+ui, removed_dialog = manual_pattern.subn('\n', ui, count=2)
+if removed_dialog != 2:
     raise SystemExit("A manual section-reset dialog remains in AtharApp.kt")
 
 # The 1.3.0 completion screen uses two different labels: a return-to-list
