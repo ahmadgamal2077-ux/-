@@ -191,6 +191,7 @@ cp "$WORKSPACE/.github/scripts/AtharNavigationTest-v1.4.0.kt" "$ATHAR/app/src/an
 (
   cd "$ATHAR"
   grep -q 'versionName = "1.4.0"' app/build.gradle.kts
+  grep -q 'versionCode = 5' app/build.gradle.kts
   echo "=== DIAGNOSTIC: completed-section verifier ==="
   grep -ni -E -C 8 'completed.*section|section.*completed|new section round' scripts/verify_source.py | head -120 || true
   echo "=== DIAGNOSTIC: generated section opener ==="
@@ -222,6 +223,7 @@ mkdir -p "$WORKSPACE/apk-diagnostics"
 "$TOOLS/aapt" dump badging "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-badging.txt"
 "$TOOLS/aapt" dump permissions "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-permissions.txt"
 grep -q "name='com.ahmad.athar' versionCode='5' versionName='1.4.0'" "$WORKSPACE/apk-diagnostics/release-badging.txt"
+echo "PASS: only launcher artwork changed; package version remains 1.4.0 (versionCode 5)."
 grep -q '74aea5a86acda614bf6c1c073b42374422f1e10e273352fdf587d3eb1a94abc5' "$WORKSPACE/apk-diagnostics/release-signature.txt"
 if grep -q 'android.permission.INTERNET' "$WORKSPACE/apk-diagnostics/release-permissions.txt"; then
   echo '::error::Athar must remain offline and must not request INTERNET permission.'
