@@ -146,6 +146,8 @@ PYPATCH
 python3 -m py_compile /tmp/apply-athar-1.4.0.py
 python3 /tmp/apply-athar-1.4.0.py "$ATHAR"
 python3 "$WORKSPACE/.github/scripts/apply-athar-icon-only.py" "$ATHAR"
+cp "$WORKSPACE/.github/scripts/assets/athar_registration_background.webp" "$ATHAR/app/src/main/res/drawable-nodpi/athar_registration_background.webp"
+python3 "$WORKSPACE/.github/scripts/apply-athar-registration-background.py" "$ATHAR"
 python3 "$WORKSPACE/.github/scripts/apply-athar-ui-improvements.py" "$ATHAR"
 
 # A completed section begins a new round only for that section when reopened.
