@@ -187,15 +187,30 @@ if "private fun returnHomeIfNeeded()" not in source:
     helper = """    private fun returnHomeIfNeeded() {
         repeat(4) {
             if (hasText("أهلًا بك في أثر")) return
-            composeRule.activity.onBackPressedDispatcher.onBackPressed()
-            composeRule.waitForIdle()
+            if (hasText("الرئيسية")) {
+                composeRule.onNodeWithText("الرئيسية", substring = false).performClick()
+                composeRule.waitForIdle()
+            } else {
+                composeRule.activityRule.scenario.onActivity { activity ->
+                    activity.onBackPressedDispatcher.onBackPressed()
+                }
+                composeRule.waitForIdle()
+            }
         }
+    }
+
+    private fun pressBackOnMainThread() {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeRule.waitForIdle()
     }
 
 """
     source = source.replace("    private fun ensureHome() {", helper + "    private fun ensureHome() {", 1)
 if "private fun ensureHome() {" in source and "returnHomeIfNeeded()" not in source[source.find("private fun ensureHome() {"):source.find("private fun ensureHome() {")+160]:
-    source = source.replace("    private fun ensureHome() {", "    private fun ensureHome() {\n        returnHomeIfNeeded()", 1)
+    source = source.replace("composeRule.activity.onBackPressedDispatcher.onBackPressed()", "pressBackOnMainThread()")
+source = source.replace("    private fun ensureHome() {", "    private fun ensureHome() {\n        returnHomeIfNeeded()", 1)
 
 seed_helper = """    private fun seedMorningAsCompleteAndReload() {
         val context = composeRule.activity.applicationContext
