@@ -38,30 +38,16 @@ class AtharNavigationTest {
     private fun hasText(value: String): Boolean =
         composeRule.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun returnHomeIfNeeded() {
-        repeat(4) {
-            if (hasText("أهلًا بك في أثر")) return
-            if (hasText("الرئيسية")) {
-                composeRule.onNodeWithText("الرئيسية", substring = false).performClick()
-                composeRule.waitForIdle()
-            } else {
-                composeRule.activityRule.scenario.onActivity { activity ->
-                    activity.onBackPressedDispatcher.onBackPressed()
-                }
-                composeRule.waitForIdle()
-            }
-        }
-    }
-
-    private fun pressBackOnMainThread() {
-        composeRule.activityRule.scenario.onActivity { activity ->
-            activity.onBackPressedDispatcher.onBackPressed()
-        }
-        composeRule.waitForIdle()
-    }
-
     private fun ensureHome() {
-        returnHomeIfNeeded()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(15_000) {
+            hasText("أهلًا بك في أثر") || hasText("الرئيسية") || hasText("ابدأ رحلتك") || hasText("إنشاء ملف جديد")
+        }
+        if (!hasText("أهلًا بك في أثر") && hasText("الرئيسية")) {
+            composeRule.onNodeWithText("الرئيسية", substring = false).performClick()
+            composeRule.waitForIdle()
+            composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد") }
+        }
         composeRule.waitUntil(15_000) {
             hasText("أهلًا بك في أثر") || hasText("ابدأ رحلتك") || hasText("إنشاء ملف جديد")
         }
