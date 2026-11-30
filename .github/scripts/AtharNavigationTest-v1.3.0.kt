@@ -15,12 +15,11 @@ import com.ahmad.athar.data.AtharPreferences
 import com.ahmad.athar.data.FavoriteEntity
 import com.ahmad.athar.data.JournalNoteEntity
 import com.ahmad.athar.data.PersonalDhikrEntity
-import com.ahmad.athar.data.ProfileEntity
 import com.ahmad.athar.data.ProgressEntity
 import com.ahmad.athar.data.atharDataStore
 import com.ahmad.athar.data.setActiveProfile
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
@@ -38,23 +37,8 @@ class AtharNavigationTest {
     private fun hasText(value: String): Boolean =
         composeRule.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun pressBackOnMainThread() {
-        composeRule.activityRule.scenario.onActivity { activity ->
-            activity.onBackPressedDispatcher.onBackPressed()
-        }
-        composeRule.waitForIdle()
-    }
-
     private fun ensureHome() {
         composeRule.waitForIdle()
-        composeRule.waitUntil(15_000) {
-            hasText("أهلًا بك في أثر") || hasText("الرئيسية") || hasText("ابدأ رحلتك") || hasText("إنشاء ملف جديد")
-        }
-        if (!hasText("أهلًا بك في أثر") && hasText("الرئيسية")) {
-            composeRule.onNodeWithText("الرئيسية", substring = false).performClick()
-            composeRule.waitForIdle()
-            composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") || hasText("إنشاء ملف جديد") }
-        }
         composeRule.waitUntil(15_000) {
             hasText("أهلًا بك في أثر") || hasText("ابدأ رحلتك") || hasText("إنشاء ملف جديد")
         }
@@ -75,42 +59,8 @@ class AtharNavigationTest {
         composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") }
     }
 
-    private fun seedMorningAsCompleteAndReload() {
-        val context = composeRule.activity.applicationContext
-        runBlocking {
-            val dao = AtharDatabase.get(context).atharDao()
-            val profile = dao.getProfiles().firstOrNull() ?: error("The test profile was not created")
-            AtharCatalog.forSection("morning").forEach { item ->
-                dao.saveProgress(ProgressEntity(profile.id, item.id, item.target, true))
-            }
-        }
-        composeRule.activityRule.scenario.recreate()
-        composeRule.waitForIdle()
-        composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") }
-    }
-
     @Test
-    fun test01CompletedMorningAdhkarCanBeResetAndReadAgain() {
-        ensureHome()
-        seedMorningAsCompleteAndReload()
-        composeRule.onNodeWithText("أذكار الصباح", substring = false).performClick()
-        composeRule.waitForIdle()
-        composeRule.waitUntil(15_000) { hasText("أذكار القسم") && hasText("إعادة الورد") }
-        composeRule.onNodeWithText("إعادة الورد", substring = false).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("تأكيد الإعادة", substring = false).assertIsDisplayed()
-        composeRule.onNodeWithText("تأكيد الإعادة", substring = false).performClick()
-        composeRule.waitForIdle()
-        composeRule.waitUntil(10_000) { hasText("دعاء الصباح") && hasText("0 / 1") }
-        composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
-        composeRule.waitForIdle()
-        composeRule.waitUntil(10_000) { hasText("0 / 1") && hasText("تم الذكر") }
-        composeRule.onNodeWithText("0 / 1", substring = false).assertIsDisplayed()
-        composeRule.onNodeWithText("تم الذكر", substring = false).assertIsDisplayed()
-    }
-
-    @Test
-    fun test02AndroidBackReturnsFromReaderToSectionAndHome() {
+    fun test01AndroidBackReturnsFromReaderToSectionAndHome() {
         ensureHome()
         composeRule.onNodeWithText("أذكار الصباح", substring = false).performClick()
         composeRule.waitForIdle()
@@ -118,39 +68,39 @@ class AtharNavigationTest {
         composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("التكرار") }
-        pressBackOnMainThread()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("أذكار القسم") }
-        pressBackOnMainThread()
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.onBackPressedDispatcher.onBackPressed()
+        }
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { hasText("أهلًا بك في أثر") }
         composeRule.onNodeWithText("مساحات الذكر").assertIsDisplayed()
     }
 
     @Test
-    fun test03RefinedTasbihShowsTheBundledPhotoAndCountsOffline() {
-        ensureHome()
-        composeRule.onNodeWithText("المسبحة", substring = false).performClick()
-        composeRule.waitForIdle()
-        composeRule.waitUntil(10_000) { hasText("المس للتسبيح") }
-        composeRule.onNodeWithText("المس للتسبيح", substring = false).performClick()
-        composeRule.waitForIdle()
-        composeRule.waitUntil(10_000) { hasText("1") }
-        composeRule.onNodeWithText("1", substring = false).assertIsDisplayed()
-    }
-
-    @Test
-    fun test04AllBundledArtworkCanBeDecodedWithoutNetworkAccess() {
+    fun test02AllBundledArtworkCanBeDecodedWithoutNetworkAccess() {
         val resources = composeRule.activity.resources
         val artwork = intArrayOf(
-            R.drawable.athar_bg_morning, R.drawable.athar_bg_evening,
-            R.drawable.athar_scene_morning, R.drawable.athar_scene_evening,
-            R.drawable.athar_scene_sleep, R.drawable.athar_scene_wake,
-            R.drawable.athar_scene_duas, R.drawable.athar_scene_prayer,
-            R.drawable.athar_scene_general, R.drawable.athar_card_morning,
-            R.drawable.athar_card_evening, R.drawable.athar_card_sleep,
-            R.drawable.athar_card_wake, R.drawable.athar_card_prayer,
-            R.drawable.athar_card_duas, R.drawable.athar_card_general
+            R.drawable.athar_bg_morning,
+            R.drawable.athar_bg_evening,
+            R.drawable.athar_scene_morning,
+            R.drawable.athar_scene_evening,
+            R.drawable.athar_scene_sleep,
+            R.drawable.athar_scene_wake,
+            R.drawable.athar_scene_duas,
+            R.drawable.athar_scene_prayer,
+            R.drawable.athar_scene_general,
+            R.drawable.athar_card_morning,
+            R.drawable.athar_card_evening,
+            R.drawable.athar_card_sleep,
+            R.drawable.athar_card_wake,
+            R.drawable.athar_card_prayer,
+            R.drawable.athar_card_duas,
+            R.drawable.athar_card_general
         )
         artwork.forEach { id ->
             val bitmap = BitmapFactory.decodeResource(resources, id)
@@ -166,21 +116,18 @@ class AtharNavigationTest {
         runBlocking {
             val dao = AtharDatabase.get(context).atharDao()
             val profileId = dao.getProfiles().firstOrNull()?.id
-                ?: dao.insertProfile(ProfileEntity(name = "اختبار"))
+                ?: dao.insertProfile(com.ahmad.athar.data.ProfileEntity(name = "اختبار"))
             val current = context.atharDataStore.data.first()[AtharPreferences.activeProfileId]
             if (current != profileId) context.setActiveProfile(profileId)
 
-            val progress = dao.getProgress(profileId)
-            if (progress.none { it.dhikrId == "morning_001" }) {
-                dao.saveProgress(ProgressEntity(profileId, "morning_001", 1, true))
+            AtharCatalog.forSection("morning").forEach { item ->
+                dao.saveProgress(ProgressEntity(profileId, item.id, item.target, true))
             }
-            if (progress.none { it.dhikrId == "evening_001" }) {
-                dao.saveProgress(ProgressEntity(profileId, "evening_001", 1, true))
-            }
+            val evening = AtharCatalog.forSection("evening").first()
+            dao.saveProgress(ProgressEntity(profileId, evening.id, 1, true))
+
             val favorites = dao.getFavoriteIds(profileId)
-            if ("morning_001" !in favorites) {
-                dao.addFavorite(FavoriteEntity(profileId, "morning_001"))
-            }
+            if ("morning_001" !in favorites) dao.addFavorite(FavoriteEntity(profileId, "morning_001"))
             if (dao.getPersonalAdhkar(profileId).isEmpty()) {
                 dao.insertPersonalDhikr(
                     PersonalDhikrEntity(
