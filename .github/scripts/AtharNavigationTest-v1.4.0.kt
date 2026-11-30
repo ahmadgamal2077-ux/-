@@ -7,8 +7,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ahmad.athar.data.AtharDatabase
+import com.ahmad.athar.data.ProgressEntity
+import kotlinx.coroutines.runBlocking
 import com.ahmad.athar.R
 import com.ahmad.athar.data.AtharCatalog
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,6 +46,28 @@ class AtharNavigationTest {
         val morning = AtharCatalog.forSection("morning")
         assertTrue("The morning section must contain adhkar", morning.isNotEmpty())
 
+        // Complete the entire CURRENT 1.4.0 morning catalog. The 1.3.0
+        // upgrade fixture only knows the older catalog, so it cannot mark
+        // the three newly introduced 1.4.0 entries as completed.
+        val appContext = composeRule.activity.applicationContext
+        val dao = AtharDatabase.get(appContext).atharDao()
+        val profileId = runBlocking { dao.getProfiles().firstOrNull()?.id }
+            ?: throw AssertionError("The upgrade fixture must preserve its profile")
+        val favoritesBefore = runBlocking { dao.getFavoriteIds(profileId).toSet() }
+        val eveningId = AtharCatalog.forSection("evening").first().id
+        val eveningCountBefore = runBlocking {
+            dao.getProgress(profileId).firstOrNull { it.dhikrId == eveningId }?.count ?: 0
+        }
+
+        runBlocking {
+            morning.forEach { item ->
+                dao.saveProgress(ProgressEntity(profileId, item.id, item.target, true))
+            }
+        }
+
+        // Reload Compose state from Room before simulating the user's tap.
+        composeRule.activityRule.scenario.recreate()
+        ensureHome()
         composeRule.onNodeWithText("أذكار الصباح", substring = false).performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(15_000) {
@@ -53,9 +79,23 @@ class AtharNavigationTest {
             composeRule.onAllNodesWithText("إعادة الورد", substring = false).fetchSemanticsNodes().isEmpty()
         )
 
+        composeRule.waitUntil(10_000) {
+            runBlocking {
+                dao.getProgress(profileId).none { it.dhikrId.startsWith("morning_") }
+            }
+        }
+        val eveningCountAfter = runBlocking {
+            dao.getProgress(profileId).firstOrNull { it.dhikrId == eveningId }?.count ?: 0
+        }
+        val favoritesAfter = runBlocking { dao.getFavoriteIds(profileId).toSet() }
+        assertEquals("Resetting morning must not change evening progress", eveningCountBefore, eveningCountAfter)
+        assertEquals("Resetting morning must not change favorites", favoritesBefore, favoritesAfter)
+
         composeRule.onNodeWithText(morning.first().title, substring = true).performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(10_000) { hasText("التكرار") && hasText("0 / ${morning.first().target}") }
+        composeRule.waitUntil(10_000) {
+            hasText("التكرار") && hasText("0 / ${morning.first().target}")
+        }
         composeRule.onNodeWithText("0 / ${morning.first().target}", substring = false).assertIsDisplayed()
     }
 
