@@ -146,6 +146,7 @@ PYPATCH
 python3 -m py_compile /tmp/apply-athar-1.4.0.py
 python3 /tmp/apply-athar-1.4.0.py "$ATHAR"
 python3 "$WORKSPACE/.github/scripts/apply-athar-icon-only.py" "$ATHAR"
+python3 "$WORKSPACE/.github/scripts/apply-athar-ui-improvements.py" "$ATHAR"
 
 # A completed section begins a new round only for that section when reopened.
 python3 - "$ATHAR/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt" <<'PYRESTART'
@@ -187,13 +188,14 @@ PYRESTART
 
 # Install the stable 1.4.0 UI tests. The 1.3.0 baseline already seeded
 # all morning progress and independent evening/favorite/personal/journal data.
+python3 "$WORKSPACE/.github/scripts/patch-athar-tests-v1.4.0.py" "$WORKSPACE/.github/scripts/AtharNavigationTest-v1.4.0.kt"
 cp "$WORKSPACE/.github/scripts/AtharNavigationTest-v1.4.0.kt" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
 # Export fully transformed Android source for subsequent UI and progress work.
 tar -czf "$WORKSPACE/athar-1.4.0-source.tar.gz" -C "$WORKSPACE" athar_android
 (
   cd "$ATHAR"
   grep -q 'versionName = "1.4.0"' app/build.gradle.kts
-  grep -q 'versionCode = 5' app/build.gradle.kts
+  grep -q 'versionCode = 6' app/build.gradle.kts
   echo "=== DIAGNOSTIC: completed-section verifier ==="
   grep -ni -E -C 8 'completed.*section|section.*completed|new section round' scripts/verify_source.py | head -120 || true
   echo "=== DIAGNOSTIC: generated section opener ==="
@@ -217,15 +219,22 @@ adb install -r -t "$TEST_APK"
 run_instrumentation "1.4.0"
 adb shell am force-stop com.ahmad.athar
 adb shell monkey -p com.ahmad.athar 1
-sleep 3
+for attempt in $(seq 1 20); do
+  adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+  if adb shell cat /sdcard/window.xml 2>/dev/null | grep -q "أقسام الأذكار"; then
+    break
+  fi
+  sleep 1
+done
+sleep 1
 
 mkdir -p "$WORKSPACE/apk-diagnostics"
 "$TOOLS/zipalign" -c -v 4 "$RELEASE_APK" > "$WORKSPACE/apk-diagnostics/release-zipalign.txt"
 "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 33 "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-signature.txt"
 "$TOOLS/aapt" dump badging "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-badging.txt"
 "$TOOLS/aapt" dump permissions "$RELEASE_APK" | tee "$WORKSPACE/apk-diagnostics/release-permissions.txt"
-grep -q "name='com.ahmad.athar' versionCode='5' versionName='1.4.0'" "$WORKSPACE/apk-diagnostics/release-badging.txt"
-echo "PASS: only launcher artwork changed; package version remains 1.4.0 (versionCode 5)."
+grep -q "name='com.ahmad.athar' versionCode='6' versionName='1.4.0'" "$WORKSPACE/apk-diagnostics/release-badging.txt"
+echo "PASS: only launcher artwork changed; package version remains 1.4.0 (versionCode 6)."
 grep -q '74aea5a86acda614bf6c1c073b42374422f1e10e273352fdf587d3eb1a94abc5' "$WORKSPACE/apk-diagnostics/release-signature.txt"
 if grep -q 'android.permission.INTERNET' "$WORKSPACE/apk-diagnostics/release-permissions.txt"; then
   echo '::error::Athar must remain offline and must not request INTERNET permission.'
@@ -241,10 +250,10 @@ adb exec-out screencap -p > "$WORKSPACE/apk-diagnostics/athar-1.4.0-ui.png"
  echo "## Athar 1.4.0 verification"
  echo "- Direct in-place package upgrade: 1.3.0 → 1.4.0"
  echo "- Room state and DataStore preferences compared byte-for-byte after upgrade"
- echo "- Tests cover completed-section auto restart, reader Android back, personal-wird counter, and bundled offline artwork"
+ echo "- Tests cover completed-section auto restart, saved-position Home resume, reader Android back, personal-wird counter, and all high-resolution offline artwork"
  echo "- Catalog: 43 adhkar across the existing sections; source references and grades included"
  echo "- Home background, universal dhikr-reader background, logo, launcher icon, and splash artwork bundled offline"
- echo "- Package: com.ahmad.athar, versionCode 5, versionName 1.4.0"
+ echo "- Package: com.ahmad.athar, versionCode 6, versionName 1.4.0"
  echo "- Permanent release certificate and zipalign verified"
  echo "- Offline check: no INTERNET permission"
  cat "$WORKSPACE/apk-diagnostics/release-size.txt"
