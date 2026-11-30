@@ -115,7 +115,157 @@ PYPATCH
 python3 -m py_compile /tmp/apply-athar-1.4.0.py
 python3 /tmp/apply-athar-1.4.0.py "$ATHAR"
 
+# A completed section begins a new round only for that section when reopened.
+python3 - "$ATHAR/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt" <<'PYRESTART'
+from pathlib import Path
+import re, sys
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+pattern = re.compile(r"(?ms)^(?P<indent>[ \t]*)onOpenSection = \{ id ->.*?^(?P=indent)\},")
+match = pattern.search(source)
+if not match:
+    raise SystemExit("Could not locate HomeScreen.onOpenSection callback")
+i = match.group("indent")
+replacement = (
+    f"{i}onOpenSection = {{ id ->\n"
+    f"{i}    sectionId = id\n"
+    f"{i}    scope.launch {{ context.atharDataStore.edit {{ it[AtharPreferences.lastSection(profile.id)] = id }} }}\n"
+    f"{i}    val items = AtharCatalog.forSection(id)\n"
+    f"{i}    val completed = items.isNotEmpty() && items.all {{ (progress[it.id] ?: 0) >= it.target }}\n"
+    f"{i}    if (completed) resetCurrentSection(profile.id) else page = \"section\"\n"
+    f"{i}}},"
+)
+source = source[:match.start()] + replacement + source[match.end():]
+source = source.replace(
+    '"section-complete" -> page = "section"',
+    '"section-complete" -> activeProfile?.id?.let { resetCurrentSection(it) }'
+)
+source = source.replace(
+    'onBackToSection = { page = "section" }',
+    'onBackToSection = { resetCurrentSection(profile.id) }'
+)
+if '"section-complete" -> activeProfile?.id?.let { resetCurrentSection(it) }' not in source:
+    raise SystemExit("Hardware back from completion screen was not connected to section restart")
+if 'onBackToSection = { resetCurrentSection(profile.id) }' not in source:
+    raise SystemExit("Completion-screen restart action was not connected to section restart")
+path.write_text(source, encoding="utf-8")
+print("Applied completed-section auto-restart to Home, completion action, and Android back.")
+PYRESTART
+
 base64 --decode "$WORKSPACE/.github/scripts/AtharNavigationTest-v1.4.0.kt.gz.b64" | gzip -dc > "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
+
+# Make the 1.4.0 test prove the completed-section re-open rule, not the retired label.
+python3 - "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt" <<'PYTEST'
+from pathlib import Path
+import re, sys
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+imports = [
+    "import com.ahmad.athar.data.AtharCatalog",
+    "import com.ahmad.athar.data.AtharDatabase",
+    "import com.ahmad.athar.data.AtharPreferences",
+    "import com.ahmad.athar.data.FavoriteEntity",
+    "import com.ahmad.athar.data.JournalNoteEntity",
+    "import com.ahmad.athar.data.PersonalDhikrEntity",
+    "import com.ahmad.athar.data.ProfileEntity",
+    "import com.ahmad.athar.data.ProgressEntity",
+    "import com.ahmad.athar.data.atharDataStore",
+    "import com.ahmad.athar.data.setActiveProfile",
+    "import kotlinx.coroutines.runBlocking",
+    "import kotlinx.coroutines.flow.first",
+    "import org.junit.FixMethodOrder",
+    "import org.junit.runners.MethodSorters",
+]
+for line in imports:
+    if line not in source:
+        idx = source.find("\n", source.find("package "))
+        source = source[:idx+1] + "\n" + line + source[idx+1:]
+if "@FixMethodOrder(MethodSorters.NAME_ASCENDING)" not in source:
+    source = source.replace("@RunWith(AndroidJUnit4::class)", "@RunWith(AndroidJUnit4::class)\n@FixMethodOrder(MethodSorters.NAME_ASCENDING)", 1)
+
+if "private fun returnHomeIfNeeded()" not in source:
+    helper = """    private fun returnHomeIfNeeded() {
+        repeat(4) {
+            if (hasText("أهلًا بك في أثر")) return
+            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+            composeRule.waitForIdle()
+        }
+    }
+
+"""
+    source = source.replace("    private fun ensureHome() {", helper + "    private fun ensureHome() {", 1)
+if "private fun ensureHome() {" in source and "returnHomeIfNeeded()" not in source[source.find("private fun ensureHome() {"):source.find("private fun ensureHome() {")+160]:
+    source = source.replace("    private fun ensureHome() {", "    private fun ensureHome() {\n        returnHomeIfNeeded()", 1)
+
+seed_helper = """    private fun seedMorningAsCompleteAndReload() {
+        val context = composeRule.activity.applicationContext
+        runBlocking {
+            val dao = AtharDatabase.get(context).atharDao()
+            val profile = dao.getProfiles().firstOrNull() ?: error("The test profile was not created")
+            AtharCatalog.forSection("morning").forEach { item ->
+                dao.saveProgress(ProgressEntity(profile.id, item.id, item.target, true))
+            }
+        }
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") }
+    }
+
+"""
+if "private fun seedMorningAsCompleteAndReload()" not in source:
+    pos = source.find("    @Test")
+    if pos < 0: raise SystemExit("Could not find test insertion point")
+    source = source[:pos] + seed_helper + source[pos:]
+
+new_test = """    @Test
+    fun completedMorningAdhkarStartsANewRoundWhenReopened() {
+        ensureHome()
+        seedMorningAsCompleteAndReload()
+        composeRule.onNodeWithText("أذكار الصباح", substring = false).performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(15_000) { hasText("أذكار القسم") && hasText("0 / 1") }
+        composeRule.onNodeWithText("0 / 1", substring = false).assertIsDisplayed()
+        composeRule.onNodeWithText("دعاء الصباح", substring = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) { hasText("0 / 1") && hasText("تم الذكر") }
+        composeRule.onNodeWithText("0 / 1", substring = false).assertIsDisplayed()
+    }
+"""
+pattern = re.compile(r"(?s)    @Test\s+fun completedMorningAdhkarCanBeResetAndReadAgain\(\)\s*\{.*?(?=\n    @Test|\n\})")
+if pattern.search(source):
+    source = pattern.sub(new_test.rstrip(), source, count=1)
+elif "completedMorningAdhkarStartsANewRoundWhenReopened" not in source:
+    raise SystemExit("Could not find the existing completed-morning instrumentation test")
+
+retention = """    @Test
+    fun zzSeedPersistentUserDataForUpgradeComparison() {
+        val context = composeRule.activity.applicationContext
+        runBlocking {
+            val dao = AtharDatabase.get(context).atharDao()
+            val profileId = dao.getProfiles().firstOrNull()?.id
+                ?: dao.insertProfile(ProfileEntity(name = "اختبار"))
+            val current = context.atharDataStore.data.first()[AtharPreferences.activeProfileId]
+            if (current != profileId) context.setActiveProfile(profileId)
+            val progress = dao.getProgress(profileId)
+            if (progress.none { it.dhikrId == "morning_001" }) dao.saveProgress(ProgressEntity(profileId, "morning_001", 1, true))
+            if (progress.none { it.dhikrId == "evening_001" }) dao.saveProgress(ProgressEntity(profileId, "evening_001", 1, true))
+            if ("morning_001" !in dao.getFavoriteIds(profileId)) dao.addFavorite(FavoriteEntity(profileId, "morning_001"))
+            if (dao.getPersonalAdhkar(profileId).isEmpty()) {
+                dao.insertPersonalDhikr(PersonalDhikrEntity(profileId = profileId, title = "ذكر محفوظ للاختبار", text = "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ", target = 3, createdAt = 1700000000000L))
+            }
+            if (dao.getJournal(profileId) == null) {
+                dao.saveJournal(JournalNoteEntity(profileId = profileId, body = "ملاحظة محفوظة لاختبار الترقية", updatedAt = 1700000000000L))
+            }
+        }
+    }
+"""
+if "zzSeedPersistentUserDataForUpgradeComparison" not in source:
+    last = source.rfind("\n}")
+    if last < 0: raise SystemExit("Could not locate end of instrumentation test class")
+    source = source[:last] + "\n\n" + retention + source[last:]
+path.write_text(source, encoding="utf-8")
+print("Updated 1.4.0 instrumentation: automatic section restart and non-empty upgrade-retention fixture.")
+PYTEST
 (
   cd "$ATHAR"
   grep -q 'versionName = "1.4.0"' app/build.gradle.kts
