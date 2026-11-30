@@ -1,0 +1,45 @@
+name: Export Athar source for 1.4.0 work
+
+on:
+  push:
+    branches: ["athar/v1.4.0"]
+
+permissions:
+  contents: read
+
+jobs:
+  export-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Restore exact 1.1.0 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode source-archive/athar-source-v3.tar.gz.b64 > /tmp/athar-source.tar.gz
+          gzip -t /tmp/athar-source.tar.gz
+          tar -xzf /tmp/athar-source.tar.gz -C "$GITHUB_WORKSPACE"
+          test -f athar_android/settings.gradle.kts
+          python3 .github/scripts/apply-native-splash-patch.py
+          cat source-overlay/athar-overlay-v3.part-* | base64 --decode > /tmp/athar-overlay.tar.gz
+          gzip -t /tmp/athar-overlay.tar.gz
+          tar -xzf /tmp/athar-overlay.tar.gz -C "$GITHUB_WORKSPACE"
+          python3 .github/scripts/apply-reader-progress-fix.py
+          grep -q 'versionName = "1.1.0"' athar_android/app/build.gradle.kts
+      - name: Apply the proven 1.3.0 patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode .github/scripts/apply-athar-1.3.0-from-1.1.0.py.gz.b64 | gzip -dc > /tmp/apply-athar-1.3.0-from-1.1.0.py
+          python3 /tmp/apply-athar-1.3.0-from-1.1.0.py
+          python3 .github/scripts/fix-athar-catalog-closing.py athar_android/app/src/main/java/com/ahmad/athar/data/AtharData.kt
+          python3 .github/scripts/fix-athar-section-reset-signature.py athar_android/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt
+          grep -q 'versionName = "1.3.0"' athar_android/app/build.gradle.kts
+      - name: Upload reconstructed project source
+        uses: actions/upload-artifact@v4
+        with:
+          name: athar-1.3.0-source-for-1.4.0
+          path: athar_android/
+          if-no-files-found: error
+          retention-days: 7
