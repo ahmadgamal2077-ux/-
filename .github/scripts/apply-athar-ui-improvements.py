@@ -58,21 +58,40 @@ ui = replace_once(
 manual_pattern = re.compile(r'\n\s*if \(confirmReset\) AlertDialog\([\s\S]*?\n\s*\)\n')
 ui, removed_dialog = manual_pattern.subn('\n', ui, count=1)
 if removed_dialog != 1 and ('confirmReset' in ui or 'إعادة الورد' in ui):
-    raise SystemExit("A manual section-reset control remains in AtharApp.kt")
+    raise SystemExit("A manual section-reset dialog remains in AtharApp.kt")
+
+# The 1.3.0 completion screen uses two different labels: a return-to-list
+# action and a separate reset action. Remove both controls and their state;
+# reopening the section from Home is now the single restart path.
+completion_state = '    var confirmReset by rememberSaveable(section.id) { mutableStateOf(false) }\n'
+if completion_state not in ui:
+    raise SystemExit("Could not locate completion-screen reset state")
+ui = ui.replace(completion_state, "", 1)
+
+back_to_section_pattern = re.compile(
+    r'^\s*TextButton\(onClick = onBackToSection\)\s*\{ Text\("عرض الأذكار مرة أخرى"[^\n]*\}\n',
+    re.MULTILINE,
+)
+ui, removed_back_button = back_to_section_pattern.subn("", ui, count=1)
+if removed_back_button != 1:
+    raise SystemExit("Could not safely remove completion-screen return-to-list button")
+
+reset_button_pattern = re.compile(
+    r'^\s*TextButton\(onClick = \{ confirmReset = true \}\)[^\n]*\n',
+    re.MULTILINE,
+)
+ui, removed_completion_reset = reset_button_pattern.subn("", ui, count=1)
+if removed_completion_reset != 1:
+    raise SystemExit("Could not safely remove completion-screen manual reset button")
+
 ui = replace_once(
     ui,
     '    onBackToSection: () -> Unit,\n    onReset: () -> Unit,\n    onHome: () -> Unit',
     '    onHome: () -> Unit',
     "simplify section-completion actions",
 )
-ui = replace_once(
-    ui,
-    '        TextButton(onClick = onBackToSection) { Text("ابدأ الورد مرة أخرى الآن", color = Color(0xFFF0D9A6)) }\n',
-    '',
-    "remove completion-screen manual restart button",
-)
-if 'إعادة الورد' in ui or 'ابدأ الورد مرة أخرى الآن' in ui or 'confirmReset' in ui:
-    raise SystemExit("Manual restart affordance was not fully removed")
+if 'إعادة الورد' in ui or 'عرض الأذكار مرة أخرى' in ui or 'confirmReset' in ui:
+    raise SystemExit("Manual section restart affordance was not fully removed")
 if 'عند عودتك إلى هذا القسم من الرئيسية سيبدأ ورد جديد تلقائيًا' not in ui:
     raise SystemExit("Automatic restart explanation is missing")
 ui_path.write_text(ui, encoding="utf-8")
