@@ -44,9 +44,16 @@ jobs:
             .github/scripts/asset-parts/part-06 \
             .github/scripts/asset-parts/part-07 > /tmp/athar-brand-assets.zip.b64
           base64 --decode /tmp/athar-brand-assets.zip.b64 > /tmp/athar-brand-assets.zip
-          mkdir -p /tmp/athar-brand-assets
+          mkdir -p /tmp/athar-brand-assets /tmp/assets
           unzip -oq /tmp/athar-brand-assets.zip -d /tmp/athar-brand-assets || true
           test -s /tmp/athar-brand-assets/athar_logo.webp
+          # The archived launcher foreground has a known CRC mismatch; the original release workflow
+          # intentionally replaces it with the verified logo before running the transformer.
+          cp /tmp/athar-brand-assets/athar_logo.webp /tmp/athar-brand-assets/athar_launcher_foreground.webp
+          for name in athar_home_background athar_reader_background athar_logo athar_launcher_foreground athar_splash_logo; do
+            cp "/tmp/athar-brand-assets/$name.webp" "/tmp/assets/$name.webp"
+            base64 --wrap=0 "/tmp/assets/$name.webp" > "/tmp/assets/$name.webp.b64"
+          done
 
           base64 --decode .github/scripts/apply-athar-1.4.0.py.gz.b64 | gzip -dc > /tmp/apply-athar-1.4.0.py
           python3 /tmp/apply-athar-1.4.0.py "$GITHUB_WORKSPACE/athar_android"
