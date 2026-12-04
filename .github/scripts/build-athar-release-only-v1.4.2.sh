@@ -43,6 +43,8 @@ if int.from_bytes(data[4:8], "little") + 8 != len(data):
     raise SystemExit(f"WebP length mismatch: {p}")
 print(f"PASS: {p.name} is a complete WebP ({len(data)} bytes)")
 PYWEBP
+  base64 --wrap=0 "$decoded" > "$decoded.b64"
+  test -s "$decoded.b64"
 done
 
 # Apply the Athar 1.4.0 product/UI layer to the validated Android source scaffold.
