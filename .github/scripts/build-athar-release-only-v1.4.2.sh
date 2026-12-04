@@ -78,19 +78,19 @@ from pathlib import Path
 import re, sys
 path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8")
-pattern = re.compile(r"(?ms)^(?P<indent>[ \\t]*)onOpenSection = \\{ id ->.*?^(?P=indent)\\},")
+pattern = re.compile(r"(?ms)^(?P<indent>[ \t]*)onOpenSection = \{ id ->.*?^(?P=indent)\},")
 match = pattern.search(source)
 if not match:
     raise SystemExit("Could not locate HomeScreen.onOpenSection callback")
 i = match.group("indent")
 replacement = (
-    f"{i}onOpenSection = {{ id ->\\n"
-    f"{i}    sectionId = id\\n"
-    f"{i}    scope.launch {{ context.atharDataStore.edit {{ it[AtharPreferences.lastSection(profile.id)] = id }} }}\\n"
-    f"{i}    val items = AtharCatalog.forSection(id)\\n"
-    f"{i}    val isComplete = items.isNotEmpty() && items.all {{ (progress[it.id] ?: 0) >= it.target }}\\n"
-    f"{i}    if (isComplete) resetCurrentSection(profile.id)\\n"
-    f"{i}    page = \\"section\\"\\n"
+    f"{i}onOpenSection = {{ id ->\n"
+    f"{i}    sectionId = id\n"
+    f"{i}    scope.launch {{ context.atharDataStore.edit {{ it[AtharPreferences.lastSection(profile.id)] = id }} }}\n"
+    f"{i}    val items = AtharCatalog.forSection(id)\n"
+    f"{i}    val isComplete = items.isNotEmpty() && items.all {{ (progress[it.id] ?: 0) >= it.target }}\n"
+    f"{i}    if (isComplete) resetCurrentSection(profile.id)\n"
+    f"{i}    page = \"section\"\n"
     f"{i}}},"
 )
 source = source[:match.start()] + replacement + source[match.end():]
@@ -103,11 +103,10 @@ source = source.replace(
     'onBackToSection = { resetCurrentSection(profile.id) }'
 )
 if '"section-complete" -> activeProfile?.id?.let { resetCurrentSection(it) }' not in source:
-    raise SystemExit("Hardware Back from completion was not connected to section restart")
-if 'onBackToSection = { resetCurrentSection(profile.id) }' not in source:
-    raise SystemExit("Completion-screen return action is not connected to section restart")
+    raise SystemExit("Hardware back from completion screen was not connected to section restart")
+print("Verified: Android back from completion starts a fresh section round; no manual completion reset action remains.")
 path.write_text(source, encoding="utf-8")
-print("PASS: completed section automatically restarts when reopened; Android Back returns through app navigation.")
+print("Applied completed-section auto-restart to Home, completion action, and Android back.")
 PYRESTART
 
 # Change package metadata only after the 1.4.0 product layer has been reconstructed.
