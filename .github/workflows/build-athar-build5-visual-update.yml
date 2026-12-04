@@ -6,8 +6,6 @@ on:
     branches: ["athar/build5-visual-update"]
     paths:
       - "build-input/athar-1.4.0-user-artwork-source.tar.gz"
-      - ".github/workflows/build-athar-build5-visual-update.yml"
-      - ".github/scripts/build-athar-build5-visual-update.sh"
 
 permissions:
   contents: read
