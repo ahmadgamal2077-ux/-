@@ -1,59 +1,87 @@
 #!/usr/bin/env python3
-"""Reconstruct and optimize Athar 1.4.0 bundled photographic backdrops."""
+"""Recover and optimize the approved Athar portrait backdrop from archived base64 chunks."""
 from __future__ import annotations
 import base64
 import binascii
+from io import BytesIO
 from pathlib import Path
 import sys
 
-from PIL import Image, ImageEnhance, ImageFilter
+from PIL import Image, ImageEnhance
 
 workspace = Path(sys.argv[1]).resolve()
 athar = Path(sys.argv[2]).resolve()
 parts_dir = workspace / ".github/scripts/asset-parts/final-background"
 parts = sorted(parts_dir.glob("part-*"))
 if len(parts) != 11:
-    raise SystemExit(f"Expected 11 background asset parts, found {len(parts)}")
-encoded = b"".join(p.read_bytes().strip() for p in parts)
-try:
-    source = base64.b64decode(encoded, validate=True)
-except binascii.Error as exc:
-    raise SystemExit(f"Bundled background base64 is invalid: {exc}")
-if len(source) < 20 or source[:4] != b"RIFF" or source[8:12] != b"WEBP":
-    raise SystemExit("Decoded backdrop is not a WebP image")
-declared = int.from_bytes(source[4:8], "little") + 8
-if declared != len(source):
-    raise SystemExit(f"WebP byte count mismatch: header={declared}, decoded={len(source)}")
+    raise SystemExit(f"Expected 11 archived background chunks, found {len(parts)}")
 
-with Image.open(__import__("io").BytesIO(source)) as opened:
+# Parts 00–09 contain the WebP stream. Part 10 is a 918-byte trailing fragment
+# beyond the RIFF-declared image length, not part of the WebP.
+ordered = {p.name: p.read_bytes().strip() for p in parts}
+required = [f"part-{i:02d}" for i in range(10)]
+if any(name not in ordered for name in required):
+    raise SystemExit("One or more required background chunks are missing")
+if len(ordered["part-05"]) != 9001:
+    raise SystemExit("Unexpected archived part-05 length; refusing unsafe repair")
+prefix = b"".join(ordered[name] for name in required[:5])
+broken = ordered["part-05"]
+suffix = b"".join(ordered[name] for name in required[6:])
+if len(prefix + broken + suffix) != 91225:
+    raise SystemExit("Archived background chunk lengths changed; expected the known one-character overrun")
+
+source = None
+repair_index = None
+for index in range(len(broken)):
+    candidate = prefix + broken[:index] + broken[index + 1:] + suffix
+    try:
+        raw = base64.b64decode(candidate, validate=True)
+    except (binascii.Error, ValueError):
+        continue
+    if len(raw) < 20 or raw[:4] != b"RIFF" or raw[8:12] != b"WEBP":
+        continue
+    if int.from_bytes(raw[4:8], "little") + 8 != len(raw):
+        continue
+    try:
+        with Image.open(BytesIO(raw)) as probe:
+            if probe.format != "WEBP" or probe.width < 700 or probe.height < 1400:
+                continue
+            if probe.height / probe.width < 1.9:
+                continue
+            probe.verify()
+        with Image.open(BytesIO(raw)) as probe:
+            probe.load()
+            if probe.width < 700 or probe.height < 1400:
+                continue
+    except Exception:
+        continue
+    source = raw
+    repair_index = index
+    break
+
+if source is None:
+    raise SystemExit("Could not recover a complete, decodable WebP from the corrupted one-character chunk")
+print(f"PASS: recovered WebP by removing the duplicated base64 character at part-05 offset {repair_index}.")
+
+with Image.open(BytesIO(source)) as opened:
     base = opened.convert("RGB")
     width, height = base.size
-if width < 700 or height < 1400:
-    raise SystemExit(f"Registration backdrop resolution is too small: {width}x{height}")
-if height / width < 1.9:
-    raise SystemExit(f"Expected a portrait backdrop, got {width}x{height}")
 
 out_dir = athar / "app/src/main/res/drawable-nodpi"
 out_dir.mkdir(parents=True, exist_ok=True)
-registration = base
-home = ImageEnhance.Brightness(base).enhance(0.79)
-home = ImageEnhance.Contrast(home).enhance(1.06)
-reader = ImageEnhance.Brightness(base).enhance(0.52)
-reader = ImageEnhance.Contrast(reader).enhance(1.08)
+home = ImageEnhance.Contrast(ImageEnhance.Brightness(base).enhance(0.79)).enhance(1.06)
+reader = ImageEnhance.Contrast(ImageEnhance.Brightness(base).enhance(0.52)).enhance(1.08)
 
 for name, image in (
-    ("athar_registration_background.webp", registration),
+    ("athar_registration_background.webp", base),
     ("athar_home_background.webp", home),
     ("athar_reader_background.webp", reader),
 ):
-    path = out_dir / name
-    image.save(path, "WEBP", quality=90, method=6)
-    check = path.read_bytes()
-    if check[:4] != b"RIFF" or check[8:12] != b"WEBP":
-        raise SystemExit(f"Failed to write valid WebP image: {name}")
-    with Image.open(path) as decoded:
-        decoded.load()
-        if decoded.width < 700 or decoded.height < 1400:
-            raise SystemExit(f"Generated background dimensions are too small: {name} {decoded.size}")
-    print(f"PASS: {name} generated at {width}x{height} ({len(check)} bytes)")
-print(f"PASS: original bundled backdrop decoded successfully ({len(source)} bytes)")
+    target = out_dir / name
+    image.save(target, "WEBP", quality=90, method=6)
+    with Image.open(target) as check:
+        check.load()
+        if check.format != "WEBP" or check.width < 700 or check.height < 1400:
+            raise SystemExit(f"Generated background failed validation: {name} {check.size}")
+    print(f"PASS: {name} generated at {width}x{height} ({target.stat().st_size} bytes)")
+print(f"PASS: registration source image validated ({len(source)} bytes).")
