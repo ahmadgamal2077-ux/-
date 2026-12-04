@@ -162,6 +162,7 @@ for raw in sys.argv[1:]:
         raise SystemExit(f"Unexpected version metadata in {path}")
     source = source.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
     source = source.replace("versionCode = 6", "versionCode = 7")
+        source = source.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
     path.write_text(source, encoding="utf-8")
 print("PASS: versionName=1.4.2, versionCode=7.")
 PYVERSION
