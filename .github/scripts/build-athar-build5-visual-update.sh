@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+set -euo pipefail
+W="$GITHUB_WORKSPACE"
+A="$W/athar_android"
+T="$ANDROID_HOME/build-tools/37.0.0"
+mkdir -p "$W/diagnostics" "$W/release"
+
+ARCHIVE="$(find "$W/source-artifact" -type f -name '*.tar.gz' -print -quit)"
+if [[ -z "$ARCHIVE" ]]; then
+  echo "::error::Build 5 source snapshot has no tar.gz payload."
+  find "$W/source-artifact" -maxdepth 3 -type f -print || true
+  exit 20
+fi
+tar -xzf "$ARCHIVE" -C "$W"
+test -s "$A/app/build.gradle.kts"
+test -s "$A/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt"
+test -s "$A/scripts/verify_source.py"
+
+# Restore the permanent release key only after the Android source is unpacked.
+install -m 600 /tmp/athar-release-key.jks "$A/app/athar-release-key.jks"
+install -m 600 /tmp/athar-keystore.properties "$A/keystore.properties"
+
+required=(
+ athar_home_background.webp athar_reader_background.webp
+ athar_registration_background.webp athar_tasbih_background.webp
+ athar_icon_add.webp athar_icon_bookmark.webp athar_icon_check.webp
+ athar_icon_favorite.webp athar_icon_home.webp athar_icon_journal.webp
+ athar_icon_leaf.webp athar_icon_ornament.webp athar_icon_profile.webp
+ athar_icon_reset.webp athar_icon_settings.webp athar_icon_share.webp
+ athar_icon_tasbih.webp
+)
+missing=()
+for name in "${required[@]}"; do
+  found="$(find "$A/app/src/main/res" -type f -name "$name" -print -quit)"
+  [[ -n "$found" ]] || missing+=("$name")
+done
+if (( ${#missing[@]} )); then
+  {
+    echo "## Build 5 visual asset check"
+    echo "The source snapshot is missing these approved user assets:"
+    printf -- '- %s\n' "${missing[@]}"
+  } >> "$GITHUB_STEP_SUMMARY"
+  printf 'MISSING APPROVED ARTWORK: %s\n' "${missing[@]}"
+  echo "::error::Refusing to build an incomplete visual update."
+  exit 21
+fi
+
+python3 - "$A/app/build.gradle.kts" "$A/scripts/verify_source.py" "$A/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt" <<'PY'
+from pathlib import Path
+import re, sys
+gradle = Path(sys.argv[1])
+verifier = Path(sys.argv[2])
+ui = Path(sys.argv[3])
+g = gradle.read_text(encoding="utf-8")
+if 'versionName = "1.4.0"' not in g:
+    raise SystemExit("The downloaded source is not based on the signed 1.4.0 Build 5 app.")
+m = re.search(r"versionCode\s*=\s*(\d+)", g)
+if not m or int(m.group(1)) not in (5, 6):
+    raise SystemExit("Unexpected base versionCode; expected Build 5 (5) or prepared source (6).")
+g = g.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
+if int(m.group(1)) == 5:
+    g = re.sub(r"versionCode\s*=\s*5", "versionCode = 6", g, count=1)
+gradle.write_text(g, encoding="utf-8")
+
+v = verifier.read_text(encoding="utf-8")
+v = v.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
+v = v.replace('versionName=1.4.0', 'versionName=1.4.2')
+v = v.replace("versionCode = 5", "versionCode = 6")
+v = v.replace("upgrade-safe versionCode 5", "upgrade-safe versionCode 6")
+verifier.write_text(v, encoding="utf-8")
+
+u = ui.read_text(encoding="utf-8")
+u = u.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
+ui.write_text(u, encoding="utf-8")
+print("PASS: Build 5 source promoted to 1.4.2 / versionCode 6.")
+PY
+
+python3 - "$A/app/src/main/res" <<'PY'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+names = [
+ "athar_home_background.webp","athar_reader_background.webp",
+ "athar_registration_background.webp","athar_tasbih_background.webp",
+ "athar_icon_add.webp","athar_icon_bookmark.webp","athar_icon_check.webp",
+ "athar_icon_favorite.webp","athar_icon_home.webp","athar_icon_journal.webp",
+ "athar_icon_leaf.webp","athar_icon_ornament.webp","athar_icon_profile.webp",
+ "athar_icon_reset.webp","athar_icon_settings.webp","athar_icon_share.webp",
+ "athar_icon_tasbih.webp",
+]
+for name in names:
+    p = next(root.rglob(name))
+    data = p.read_bytes()
+    if len(data) < 16 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise SystemExit(f"Invalid WebP: {p}")
+    if int.from_bytes(data[4:8], "little") + 8 != len(data):
+        raise SystemExit(f"Truncated WebP: {p}")
+print(f"PASS: all {len(names)} approved artwork files are complete WebP images.")
+PY
+
+tar -czf "$W/athar-1.4.2-build6-source.tar.gz" -C "$W" athar_android
+(
+ cd "$A"
+ python3 scripts/verify_source.py
+ gradle --no-daemon clean testDebugUnitTest lintDebug assembleRelease
+)
+APK="$A/app/build/outputs/apk/release/app-release.apk"
+test -s "$APK"
+"$T/zipalign" -c -v 4 "$APK" > "$W/diagnostics/zipalign.txt"
+"$T/apksigner" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 37 "$APK" | tee "$W/diagnostics/signature.txt"
+"$T/aapt" dump badging "$APK" | tee "$W/diagnostics/badging.txt"
+"$T/aapt" dump permissions "$APK" | tee "$W/diagnostics/permissions.txt"
+grep -q "name='com.ahmad.athar' versionCode='6' versionName='1.4.2'" "$W/diagnostics/badging.txt"
+grep -q '74aea5a86acda614bf6c1c073b42374422f1e10e273352fdf587d3eb1a94abc5' "$W/diagnostics/signature.txt"
+if grep -q 'android.permission.INTERNET' "$W/diagnostics/permissions.txt"; then
+ echo "::error::Unexpected INTERNET permission."
+ exit 1
+fi
+cp "$APK" "$W/release/athar-1.4.2-build6-from-build5.apk"
+sha256sum "$W/release/athar-1.4.2-build6-from-build5.apk" | tee "$W/diagnostics/sha256.txt"
+stat -c '%n %s bytes' "$W/release/athar-1.4.2-build6-from-build5.apk" | tee "$W/diagnostics/size.txt"
+{
+ echo "## Athar 1.4.2 Build 6 — based on supplied Build 5"
+ echo "- Package: com.ahmad.athar / versionName 1.4.2 / versionCode 6."
+ echo "- Required 4 backgrounds and 13 user-supplied icons all validated."
+ echo "- Unit tests, lint, Release assembly, zipalign and permanent certificate checked."
+ echo "- No INTERNET permission."
+ cat "$W/diagnostics/size.txt"
+ cat "$W/diagnostics/sha256.txt"
+ cat "$W/diagnostics/badging.txt"
+} >> "$GITHUB_STEP_SUMMARY"
