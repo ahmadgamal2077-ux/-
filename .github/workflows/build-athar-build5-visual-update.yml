@@ -5,12 +5,12 @@ on:
   push:
     branches: ["athar/build5-visual-update"]
     paths:
+      - "build-input/athar-1.4.0-user-artwork-source.tar.gz"
       - ".github/workflows/build-athar-build5-visual-update.yml"
       - ".github/scripts/build-athar-build5-visual-update.sh"
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: athar-build5-visual-update
@@ -18,21 +18,12 @@ concurrency:
 
 jobs:
   build:
-    name: Build signed 1.4.2 Build 6 from the Build 5 source snapshot
+    name: Build signed 1.4.2 Build 6 from supplied Build 5
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout Build 5 update branch
         uses: actions/checkout@v6
-
-      - name: Download the source snapshot exported from Build 5
-        uses: actions/download-artifact@v4
-        with:
-          name: athar-1.4.0-transformed-source
-          repository: ahmadgamal2077-ux/-
-          run-id: 47427555139
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: source-artifact
 
       - name: Restore permanent Athar release key
         shell: bash

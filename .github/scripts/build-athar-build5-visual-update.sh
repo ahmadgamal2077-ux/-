@@ -5,10 +5,9 @@ A="$W/athar_android"
 T="$ANDROID_HOME/build-tools/37.0.0"
 mkdir -p "$W/diagnostics" "$W/release"
 
-ARCHIVE="$(find "$W/source-artifact" -type f -name '*.tar.gz' -print -quit)"
-if [[ -z "$ARCHIVE" ]]; then
-  echo "::error::Build 5 source snapshot has no tar.gz payload."
-  find "$W/source-artifact" -maxdepth 3 -type f -print || true
+ARCHIVE="$W/build-input/athar-1.4.0-user-artwork-source.tar.gz"
+if [[ ! -s "$ARCHIVE" ]]; then
+  echo "::error::Upload build-input/athar-1.4.0-user-artwork-source.tar.gz to this branch to provide the approved user artwork source."
   exit 20
 fi
 tar -xzf "$ARCHIVE" -C "$W"
@@ -16,10 +15,11 @@ test -s "$A/app/build.gradle.kts"
 test -s "$A/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt"
 test -s "$A/scripts/verify_source.py"
 
-# Restore the permanent release key only after the Android source is unpacked.
+# Restore the permanent release key only after the source has been unpacked.
 install -m 600 /tmp/athar-release-key.jks "$A/app/athar-release-key.jks"
 install -m 600 /tmp/athar-keystore.properties "$A/keystore.properties"
 
+# Require every requested background and icon before compiling.
 required=(
  athar_home_background.webp athar_reader_background.webp
  athar_registration_background.webp athar_tasbih_background.webp
@@ -37,11 +37,11 @@ done
 if (( ${#missing[@]} )); then
   {
     echo "## Build 5 visual asset check"
-    echo "The source snapshot is missing these approved user assets:"
+    echo "Missing approved user artwork:"
     printf -- '- %s\n' "${missing[@]}"
   } >> "$GITHUB_STEP_SUMMARY"
   printf 'MISSING APPROVED ARTWORK: %s\n' "${missing[@]}"
-  echo "::error::Refusing to build an incomplete visual update."
+  echo "::error::Refusing to produce an incomplete visual update."
   exit 21
 fi
 
@@ -53,10 +53,10 @@ verifier = Path(sys.argv[2])
 ui = Path(sys.argv[3])
 g = gradle.read_text(encoding="utf-8")
 if 'versionName = "1.4.0"' not in g:
-    raise SystemExit("The downloaded source is not based on the signed 1.4.0 Build 5 app.")
+    raise SystemExit("The supplied source archive is not based on Athar 1.4.0.")
 m = re.search(r"versionCode\s*=\s*(\d+)", g)
 if not m or int(m.group(1)) not in (5, 6):
-    raise SystemExit("Unexpected base versionCode; expected Build 5 (5) or prepared source (6).")
+    raise SystemExit("Unexpected Build 5 base versionCode; expected 5 or 6.")
 g = g.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
 if int(m.group(1)) == 5:
     g = re.sub(r"versionCode\s*=\s*5", "versionCode = 6", g, count=1)
@@ -72,7 +72,7 @@ verifier.write_text(v, encoding="utf-8")
 u = ui.read_text(encoding="utf-8")
 u = u.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
 ui.write_text(u, encoding="utf-8")
-print("PASS: Build 5 source promoted to 1.4.2 / versionCode 6.")
+print("PASS: Build 5 base promoted to versionName 1.4.2 / versionCode 6.")
 PY
 
 python3 - "$A/app/src/main/res" <<'PY'
@@ -122,8 +122,8 @@ stat -c '%n %s bytes' "$W/release/athar-1.4.2-build6-from-build5.apk" | tee "$W/
 {
  echo "## Athar 1.4.2 Build 6 — based on supplied Build 5"
  echo "- Package: com.ahmad.athar / versionName 1.4.2 / versionCode 6."
- echo "- Required 4 backgrounds and 13 user-supplied icons all validated."
- echo "- Unit tests, lint, Release assembly, zipalign and permanent certificate checked."
+ echo "- All 4 backgrounds and 13 requested icons validated."
+ echo "- Unit tests, lint, Release assembly, zipalign and permanent signing certificate verified."
  echo "- No INTERNET permission."
  cat "$W/diagnostics/size.txt"
  cat "$W/diagnostics/sha256.txt"
