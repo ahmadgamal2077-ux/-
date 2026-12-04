@@ -18,8 +18,8 @@ if "import com.ahmad.athar.data.AtharPreferences" not in source:
 
 old_home = '''        composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") }
         composeRule.onNodeWithText("مساحات الذكر").assertIsDisplayed()'''
-new_home = '''        composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") && hasText("أقسام الأذكار") }
-        composeRule.onNodeWithText("أقسام الأذكار", substring = false).assertIsDisplayed()'''
+new_home = '''        composeRule.waitUntil(15_000) { hasText("أهلًا بك في أثر") && hasText("مساحات الذكر") }
+        composeRule.onNodeWithText("مساحات الذكر", substring = false).assertIsDisplayed()'''
 if old_home in source:
     source = source.replace(old_home, new_home, 1)
 elif new_home not in source:
