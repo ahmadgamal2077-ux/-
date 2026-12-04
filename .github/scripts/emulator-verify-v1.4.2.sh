@@ -210,6 +210,9 @@ for raw in sys.argv[1:]:
         source = source.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
         source = source.replace("versionCode = 5", "versionCode = 7")
         source = source.replace("upgrade-safe versionCode 5", "upgrade-safe versionCode 7")
+        # Keep the verifier's UI-label assertion synchronized with the package label.
+        source = source.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
+        source = source.replace("Package metadata is version 1.4.0 with upgrade-safe versionCode 7", "Package metadata is version 1.4.2 with upgrade-safe versionCode 7")
     path.write_text(source, encoding="utf-8")
 print("PASS: upgrade target metadata is versionName=1.4.2, versionCode=7.")
 PYVERSION
