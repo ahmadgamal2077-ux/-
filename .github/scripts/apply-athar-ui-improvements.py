@@ -130,8 +130,19 @@ for name in ("athar_home_background.webp", "athar_reader_background.webp", "atha
     data = path.read_bytes()
     if len(data) < 16 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         raise SystemExit(f"Invalid WebP visual asset: {name}")
-if "resumeDhikrId: String" not in ui or 'onContinue = { id, dhikrId ->' not in ui:
-    raise SystemExit("Home resume card no longer carries the saved section and dhikr")
+resume_callback_ok = (
+    'onContinue: (String) -> Unit' in ui
+    and 'onContinue = { id ->' in ui
+    and 'selectedDhikrId = resume.id' in ui
+    and 'it[AtharPreferences.lastDhikr(profile.id)] = resume.id' in ui
+    and 'it[AtharPreferences.lastSection(profile.id)] = id' in ui
+)
+legacy_resume_callback_ok = (
+    "resumeDhikrId: String" in ui
+    and 'onContinue = { id, dhikrId ->' in ui
+)
+if not (resume_callback_ok or legacy_resume_callback_ok):
+    raise SystemExit("Home resume card must keep its current section and selected unread dhikr before opening the reader")
 if "registrationBackground()" not in ui or "homeBackground()" not in ui or "readerBackground()" not in ui:
     raise SystemExit("The app is not wired to all three branded backgrounds")
 verifier_path.write_text(verifier, encoding="utf-8")
