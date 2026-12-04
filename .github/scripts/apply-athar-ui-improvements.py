@@ -111,18 +111,14 @@ gradle_path = athar / "app/build.gradle.kts"
 gradle = gradle_path.read_text(encoding="utf-8")
 if 'versionName = "1.4.0"' not in gradle:
     raise SystemExit("Expected Athar versionName 1.4.0")
-if "versionCode = 5" in gradle:
-    gradle = gradle.replace("versionCode = 5", "versionCode = 6", 1)
-elif "versionCode = 6" not in gradle:
-    raise SystemExit("Unexpected versionCode; refusing to change package identity")
+if 'versionName = "1.4.0"' not in gradle or "versionCode = 5" not in gradle:
+    raise SystemExit("Expected the shipped Athar 1.4.0 package identity (versionCode 5)")
 gradle_path.write_text(gradle, encoding="utf-8")
 
 verifier_path = athar / "scripts/verify_source.py"
 verifier = verifier_path.read_text(encoding="utf-8")
-verifier = verifier.replace("versionCode = 5", "versionCode = 6")
-verifier = verifier.replace("upgrade-safe versionCode 5", "upgrade-safe versionCode 6")
-if 'versionCode = 6' not in verifier or 'versionName = "1.4.0"' not in verifier:
-    raise SystemExit("Source verifier is not synchronized with 1.4.0 build 6")
+if "versionCode = 5" not in verifier or 'versionName = "1.4.0"' not in verifier:
+    raise SystemExit("Source verifier is not synchronized with Athar 1.4.0 build 5")
 for name in ("athar_home_background.webp", "athar_reader_background.webp", "athar_registration_background.webp"):
     path = athar / "app/src/main/res/drawable-nodpi" / name
     if not path.is_file():
@@ -149,4 +145,4 @@ verifier_path.write_text(verifier, encoding="utf-8")
 
 print("PASS: completed sections automatically restart when reopened; manual restart buttons removed.")
 print("PASS: Home resume, branded registration, and high-resolution home/reader backgrounds retained.")
-print("PASS: package identity unchanged; versionName=1.4.0, versionCode=6.")
+print("PASS: package identity unchanged; versionName=1.4.0, versionCode=5.")

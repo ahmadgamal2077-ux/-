@@ -59,27 +59,11 @@ compare_states() {
 from pathlib import Path
 import sys
 before, after = map(Path, sys.argv[1:])
-assert (before / "room-state.txt").read_bytes() == (after / "room-state.txt").read_bytes(), "Room rows changed during direct 1.3.0 → 1.4.2 update"
+assert (before / "room-state.txt").read_bytes() == (after / "room-state.txt").read_bytes(), "Room rows changed during direct 1.4.0 → 1.4.2 update"
 assert (before / "preferences-sha256.txt").read_text().strip() == (after / "preferences-sha256.txt").read_text().strip(), "DataStore preferences changed during update"
 print("PASS: profile, dhikr progress, favorites, personal adhkar, journal notes, and DataStore preferences unchanged.")
 PYCOMPARE
 }
-
-# Build the exact 1.3.0 source first and install it without clearing data.
-python3 "$V130_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
-(
-  cd "$ATHAR"
-  grep -q 'versionName = "1.3.0"' app/build.gradle.kts
-  python3 scripts/verify_source.py
-  gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
-)
-BASE_APK="$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
-BASE_TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-test -s "$BASE_APK" && test -s "$BASE_TEST_APK"
-adb install --no-incremental "$BASE_APK"
-adb install -r -t "$BASE_TEST_APK"
-run_instrumentation "1.3.0 baseline"
-capture_state /tmp/athar-v1.3-state
 
 # Restore the five approved WebP assets from the complete artwork bundle.
 # The archived launcher-foreground entry has a bad CRC. Use the verified Athar
@@ -151,21 +135,23 @@ python3 "$WORKSPACE/.github/scripts/build-athar-backgrounds.py" "$WORKSPACE" "$A
 python3 "$WORKSPACE/.github/scripts/apply-athar-registration-background.py" "$ATHAR"
 python3 "$WORKSPACE/.github/scripts/apply-athar-ui-improvements.py" "$ATHAR"
 
-# Build an Android-compatible update newer than the previously published versionCode 6.
-python3 - "$ATHAR/app/build.gradle.kts" "$ATHAR/scripts/verify_source.py" <<'PYVERSION'
-from pathlib import Path
-import sys
-for raw in sys.argv[1:]:
-    path = Path(raw)
-    source = path.read_text(encoding="utf-8")
-    if 'versionName = "1.4.0"' not in source or "versionCode = 6" not in source:
-        raise SystemExit(f"Unexpected version metadata in {path}")
-    source = source.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
-    source = source.replace("versionCode = 6", "versionCode = 7")
-        source = source.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
-    path.write_text(source, encoding="utf-8")
-print("PASS: versionName=1.4.2, versionCode=7.")
-PYVERSION
+# Build the 1.4.0 baseline (versionCode 5), seed persistent data, and snapshot it.
+# The baseline is deliberately 1.4.0: the requested update path is 1.4.0 → 1.4.2.
+python3 "$V130_TEST" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
+(
+  cd "$ATHAR"
+  grep -q 'versionName = "1.4.0"' app/build.gradle.kts
+  grep -q 'versionCode = 5' app/build.gradle.kts
+  python3 scripts/verify_source.py
+  gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+)
+BASE_APK="$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
+BASE_TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+test -s "$BASE_APK" && test -s "$BASE_TEST_APK"
+adb install --no-incremental "$BASE_APK"
+adb install -r -t "$BASE_TEST_APK"
+run_instrumentation "1.4.0 baseline"
+capture_state /tmp/athar-v1.4.0-state
 
 # A completed section begins a new round only for that section when reopened.
 python3 - "$ATHAR/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt" <<'PYRESTART'
@@ -204,10 +190,30 @@ path.write_text(source, encoding="utf-8")
 print("Applied completed-section auto-restart to Home, completion action, and Android back.")
 PYRESTART
 
-# Install the stable 1.4.0 UI tests. The 1.3.0 baseline already seeded
-# all morning progress and independent evening/favorite/personal/journal data.
+
+# Add the new UI regression tests, then prepare the upgrade target.
 python3 "$WORKSPACE/.github/scripts/patch-athar-tests-v1.4.0.py" "$WORKSPACE/.github/scripts/AtharNavigationTest-v1.4.0.kt"
 cp "$WORKSPACE/.github/scripts/AtharNavigationTest-v1.4.0.kt" "$ATHAR/app/src/androidTest/java/com/ahmad/athar/AtharNavigationTest.kt"
+
+# Change package metadata only after the 1.4.0 baseline and its user data have been captured.
+python3 - "$ATHAR/app/build.gradle.kts" "$ATHAR/scripts/verify_source.py" "$ATHAR/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt" <<'PYVERSION'
+from pathlib import Path
+import sys
+for raw in sys.argv[1:]:
+    path = Path(raw)
+    source = path.read_text(encoding="utf-8")
+    if path.name == "AtharApp.kt":
+        source = source.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
+    else:
+        if 'versionName = "1.4.0"' not in source or "versionCode = 5" not in source:
+            raise SystemExit(f"Unexpected 1.4.0 version metadata in {path}")
+        source = source.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
+        source = source.replace("versionCode = 5", "versionCode = 7")
+        source = source.replace("upgrade-safe versionCode 5", "upgrade-safe versionCode 7")
+    path.write_text(source, encoding="utf-8")
+print("PASS: upgrade target metadata is versionName=1.4.2, versionCode=7.")
+PYVERSION
+
 # Export fully transformed Android source for subsequent UI and progress work.
 tar -czf "$WORKSPACE/athar-1.4.2-source.tar.gz" -C "$WORKSPACE" athar_android
 (
@@ -229,10 +235,10 @@ DEBUG_APK="$ATHAR/app/build/outputs/apk/debug/app-debug.apk"
 TEST_APK="$ATHAR/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 test -s "$RELEASE_APK" && test -s "$DEBUG_APK" && test -s "$TEST_APK"
 
-# Direct in-place update from 1.3.0 to 1.4.0; no uninstall and no data clear.
+# Direct in-place update from 1.4.0 to 1.4.2; no uninstall and no data clear.
 adb install -r "$DEBUG_APK"
-capture_state /tmp/athar-v1.4-after-upgrade
-compare_states /tmp/athar-v1.3-state /tmp/athar-v1.4-after-upgrade
+capture_state /tmp/athar-v1.4.2-after-upgrade
+compare_states /tmp/athar-v1.4.0-state /tmp/athar-v1.4.2-after-upgrade
 adb install -r -t "$TEST_APK"
 run_instrumentation "1.4.2"
 adb shell am force-stop com.ahmad.athar
@@ -272,7 +278,7 @@ adb exec-out screencap -p > "$WORKSPACE/apk-diagnostics/athar-1.4.2-ui.png"
 
 {
  echo "## Athar 1.4.2 verification"
- echo "- Direct in-place package upgrade: 1.3.0 → 1.4.0"
+ echo "- Direct in-place package upgrade: 1.4.0 → 1.4.2"
  echo "- Room state and DataStore preferences compared byte-for-byte after upgrade"
  echo "- Tests cover completed-section auto restart, saved-position Home resume, reader Android back, personal-wird counter, and all high-resolution offline artwork"
  echo "- Catalog: 43 adhkar across the existing sections; source references and grades included"
