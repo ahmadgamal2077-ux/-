@@ -108,6 +108,10 @@ ui = replace_once(
     "keep profile content in safe drawing area",
 )
 
+# Persist the first pass before re-reading the file to remove the duplicate
+# tasbih image; otherwise the insets and removed system-bar override are lost.
+ui_path.write_text(ui, encoding="utf-8")
+
 # Remove TasbihScreen's duplicate cropped background. The app-level parent
 # already paints the same dedicated photo edge-to-edge; drawing it again inside
 # the inset content area caused the tasbih artwork to restart below the status bar.
