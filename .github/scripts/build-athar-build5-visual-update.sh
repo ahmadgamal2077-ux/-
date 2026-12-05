@@ -137,10 +137,17 @@ tar -czf "$W/athar-1.4.2-build7-source.tar.gz" -C "$W" athar_android
 (
  cd "$A"
  python3 scripts/verify_source.py
- gradle --no-daemon clean testDebugUnitTest lintDebug assembleRelease
+ gradle --no-daemon clean testDebugUnitTest lintDebug assembleRelease bundleRelease
 )
 APK="$A/app/build/outputs/apk/release/app-release.apk"
+AAB="$A/app/build/outputs/bundle/release/app-release.aab"
 test -s "$APK"
+test -s "$AAB"
+unzip -tqq "$AAB"
+jarsigner -verify "$AAB" > "$W/diagnostics/aab-jarsigner.txt"
+keytool -printcert -jarfile "$AAB" | tee "$W/diagnostics/aab-certificate.txt"
+grep -qi '74:AE:A5:A8:6A:CD:A6:14:BF:6C:1C:07:3B:42:37:44:22:F1:E1:0E:27:33:52:FD:F5:87:D3:EB:1A:94:AB:C5' "$W/diagnostics/aab-certificate.txt"
+cp "$AAB" "$W/release/athar-1.4.2-build7-with-new-icon.aab"
 "$T/zipalign" -c -v 4 "$APK" > "$W/diagnostics/zipalign.txt"
 "$T/apksigner" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 37 "$APK" | tee "$W/diagnostics/signature.txt"
 "$T/aapt" dump badging "$APK" | tee "$W/diagnostics/badging.txt"
@@ -158,9 +165,10 @@ stat -c '%n %s bytes' "$W/release/athar-1.4.2-build7-with-new-icon.apk" | tee "$
  echo "## Athar 1.4.2 Build 7 — based on supplied Build 5"
  echo "- Package: com.ahmad.athar / versionName 1.4.2 / versionCode 7."
  echo "- All 4 backgrounds, 13 requested icons and the new launcher icon validated."
- echo "- Unit tests, lint, Release assembly, zipalign and permanent signing certificate verified."
+ echo "- Unit tests, lint, APK and AAB release assembly, AAB signature, zipalign and permanent signing certificate verified."
  echo "- No INTERNET permission."
  cat "$W/diagnostics/size.txt"
  cat "$W/diagnostics/sha256.txt"
  cat "$W/diagnostics/badging.txt"
+ echo "- Signed Android App Bundle available: release/athar-1.4.2-build7-with-new-icon.aab"
 } >> "$GITHUB_STEP_SUMMARY"
