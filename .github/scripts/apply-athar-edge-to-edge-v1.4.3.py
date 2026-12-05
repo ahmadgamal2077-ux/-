@@ -88,7 +88,7 @@ ui = replace_once(
 ui = replace_once(
     ui,
     "                        Box(Modifier.fillMaxSize().background(Color(0x16051D16)))",
-    '                        Box(Modifier.fillMaxSize().background(if (page == "tasbih") Brush.verticalGradient(listOf(Color(0xAA062B23), Color(0x55082F25), Color(0xCC06251F))) else Color(0x16051D16)))',
+    '                        Box(Modifier.fillMaxSize().background(brush = if (page == "tasbih") Brush.verticalGradient(listOf(Color(0xAA062B23), Color(0x55082F25), Color(0xCC06251F))) else Brush.verticalGradient(listOf(Color(0x16051D16), Color(0x16051D16)))))',
     "full-screen Tasbih overlay",
 )
 old_tasbih_background = '''    Box(Modifier.fillMaxSize()) {
