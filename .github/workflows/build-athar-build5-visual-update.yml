@@ -1,4 +1,4 @@
-name: Athar 1.4.2 Build 8 — APK and Google Play AAB
+name: Athar 1.4.2 Build 9 — APK and Google Play AAB
 
 on:
   workflow_dispatch:
@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: athar-build5-visual-update
@@ -18,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build signed APK and AAB 1.4.2 Build 8
+    name: Build signed APK and AAB 1.4.2 Build 9
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -64,6 +65,19 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses || true
 
+      - name: Remove prior Athar artifacts that may contain signing materials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name | startswith("athar-")) | .id' |
+          while IFS= read -r artifact_id; do
+            [[ -n "$artifact_id" ]] || continue
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id"
+            echo "Deleted prior Athar artifact $artifact_id"
+          done
+
       - name: Build, test, sign and verify
         run: bash "$GITHUB_WORKSPACE/.github/scripts/build-athar-build5-visual-update.sh"
 
@@ -71,11 +85,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: athar-1.4.2-build8-with-privacy-policy-and-aab
+          name: athar-1.4.2-build9-chrome-privacy-and-aab
           path: |
-            release/athar-1.4.2-build8-with-privacy-policy.apk
-            release/athar-1.4.2-build8-with-privacy-policy.aab
-            athar-1.4.2-build8-source.tar.gz
+            release/athar-1.4.2-build9-chrome-privacy.apk
+            release/athar-1.4.2-build9-chrome-privacy.aab
+            athar-1.4.2-build9-source.tar.gz
             diagnostics/
             athar_android/app/build/reports/
           if-no-files-found: warn
