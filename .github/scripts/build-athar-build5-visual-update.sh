@@ -71,12 +71,15 @@ privacy_tile = '''        MoreTile("leaf", "سياسة الخصوصية", "اع�
             val chromeIntent = Intent(Intent.ACTION_VIEW, privacyUri).apply {
                 setPackage("com.android.chrome")
             }
-            val browserIntent = if (chromeIntent.resolveActivity(context.packageManager) != null) {
-                chromeIntent
-            } else {
-                Intent(Intent.ACTION_VIEW, privacyUri)
+            val openedInChrome = runCatching {
+                context.startActivity(chromeIntent)
+                true
+            }.getOrDefault(false)
+            if (!openedInChrome) {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, privacyUri))
+                }
             }
-            runCatching { context.startActivity(browserIntent) }
         }
 '''
 if 'MoreTile("leaf", "سياسة الخصوصية"' not in u:
@@ -457,7 +460,7 @@ anchor = "ui_text = (ROOT / 'app/src/main/java/com/ahmad/athar/ui/AtharApp.kt').
 if "Privacy policy is linked from inside the app" not in v:
     if anchor not in v:
         raise SystemExit("Could not find source verifier UI text anchor.")
-    v = v.replace(anchor, anchor + "check('https://ahmadgamal2077-ux.github.io/-/privacy/' in ui_text and 'Intent.ACTION_VIEW' in ui_text and 'setPackage("com.android.chrome")' in ui_text, 'Privacy policy opens in Chrome when available')\ncheck('lastSection(profile.id)' in ui_text and 'lastDhikr(profile.id)' in ui_text, 'Deleting a profile also clears its saved reading-position preferences')\n", 1)
+    v = v.replace(anchor, anchor + "check('https://ahmadgamal2077-ux.github.io/-/privacy/' in ui_text and 'Intent.ACTION_VIEW' in ui_text and 'setPackage("com.android.chrome")' in ui_text and 'openedInChrome' in ui_text, 'Privacy policy opens in Chrome when available')\ncheck('lastSection(profile.id)' in ui_text and 'lastDhikr(profile.id)' in ui_text, 'Deleting a profile also clears its saved reading-position preferences')\n", 1)
 verify_path.write_text(v, encoding="utf-8")
 print("PASS: in-app privacy link, deletion cleanup, and privacy verification checks applied.")
 PY
