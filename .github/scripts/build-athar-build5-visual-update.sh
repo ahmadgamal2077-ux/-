@@ -11,6 +11,20 @@ if [[ ! -s "$ARCHIVE" ]]; then
   exit 20
 fi
 tar -xzf "$ARCHIVE" -C "$W"
+# Repair the share-message newline in the supplied UI source before Kotlin compilation.
+python3 - "$A/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+bad = 'putExtra(Intent.EXTRA_TEXT, "أثر 🍃\nمساحة هادئة للأذكار والسكينة، تعمل دون اتصال بالإنترنت.")'
+good = 'putExtra(Intent.EXTRA_TEXT, "أثر 🍃\\nمساحة هادئة للأذكار والسكينة، تعمل دون اتصال بالإنترنت.")'
+if bad not in s:
+    raise SystemExit("Expected malformed share-message string not found; refusing to alter unrelated UI code.")
+s = s.replace(bad, good, 1)
+p.write_text(s, encoding="utf-8")
+print("PASS: repaired the multiline Arabic share-message string.")
+PY
 test -s "$A/app/build.gradle.kts"
 test -s "$A/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt"
 test -s "$A/scripts/verify_source.py"
