@@ -135,8 +135,9 @@ if "val wasActiveProfile = activeProfile?.id == profile.id" not in u:
 ui_path.write_text(u, encoding="utf-8")
 
 v = verify_path.read_text(encoding="utf-8")
-v = v.replace('"versionCode = 8" in build', '"versionCode = 10" in build')
-v = v.replace("upgrade-safe versionCode 10", "upgrade-safe versionCode 10")
+v = v.replace("'versionCode = 8' in build", "'versionCode = 10' in build")
+v = v.replace("'versionCode = 9' in build", "'versionCode = 10' in build")
+v = v.replace("upgrade-safe versionCode 9", "upgrade-safe versionCode 10")
 anchor = "ui_text = (ROOT / 'app/src/main/java/com/ahmad/athar/ui/AtharApp.kt').read_text(encoding='utf-8')\n"
 if "Privacy policy is linked from inside the app" not in v:
     if anchor not in v:
@@ -204,6 +205,7 @@ v = v.replace("versionCode = 5", "versionCode = 10")
 v = v.replace("versionCode = 6", "versionCode = 10")
 v = v.replace("versionCode = 7", "versionCode = 10")
 v = v.replace("versionCode = 8", "versionCode = 10")
+v = v.replace("versionCode = 9", "versionCode = 10")
 v = v.replace("upgrade-safe versionCode 5", "upgrade-safe versionCode 10")
 v = v.replace("upgrade-safe versionCode 6", "upgrade-safe versionCode 10")
 v = v.replace("upgrade-safe versionCode 7", "upgrade-safe versionCode 10")
@@ -213,7 +215,7 @@ verifier.write_text(v, encoding="utf-8")
 u = ui.read_text(encoding="utf-8")
 u = u.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.3"')
 ui.write_text(u, encoding="utf-8")
-print("PASS: Athar base promoted to versionName 1.4.3 / versionCode 9.")
+print("PASS: Athar base promoted to versionName 1.4.3 / versionCode 10.")
 PY
 
 python3 - "$A/app/src/main/res" <<'PY'
