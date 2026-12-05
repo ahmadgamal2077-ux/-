@@ -58,15 +58,11 @@ if "import android.net.Uri" not in u:
         raise SystemExit("Could not find Android Intent import to add privacy URL support.")
     u = u.replace(anchor, anchor + "import android.net.Uri\n", 1)
 
-share_tile = '''        MoreTile("share", "مشاركة أثر", "شارك فكرة التطبيق مع من تحب") {
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, "أثر 🍃\\\\nمساحة هادئة للأذكار والسكينة، تعمل دون اتصال بالإنترنت.")
-            }
-            context.startActivity(Intent.createChooser(shareIntent, "مشاركة أثر"))
-        }
-'''
-privacy_tile = share_tile + '''        MoreTile("leaf", "سياسة الخصوصية", "اعرف ما يحفظه أثر على جهازك وكيفية حذفه") {
+about_card_anchor = '''        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("أثــر", fontSize = 24.sp'''
+privacy_patch=about_card_anchor + ''' 
+        MoreTile("leaf", "سياسة الخصوصية", "اعرف ما يحفظه أثر على جهازك وكيفية حذفه") {
             val privacyIntent = Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("https://ahmadgamal2077-ux.github.io/-/privacy/")
@@ -75,9 +71,10 @@ privacy_tile = share_tile + '''        MoreTile("leaf", "سياسة الخصوص
         }
 '''
 if 'MoreTile("leaf", "سياسة الخصوصية"' not in u:
-    if share_tile not in u:
-        raise SystemExit("Could not find the More screen share tile to add the privacy policy link.")
-    u = u.replace(share_tile, privacy_tile, 1)
+    if about_card_anchor not in u:
+        raise SystemExit("Could not find the More screen about-card anchor to add the privacy policy link.")
+    u = u.replace(about_card_anchor, privacy_patch, 1)
+
 
 old_delete = '''                        scope.launch {
                             dao.clearProfileProgress(profile.id)
