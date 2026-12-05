@@ -60,9 +60,8 @@ if "import android.net.Uri" not in u:
 
 about_card_anchor = '''        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("أثــر", fontSize = 24.sp'''
-privacy_patch=about_card_anchor + ''' 
-        MoreTile("leaf", "سياسة الخصوصية", "اعرف ما يحفظه أثر على جهازك وكيفية حذفه") {
+                Text("أثــر", fontSize = 24.sp, fontWeight = FontWeight.Light, color = MaterialTheme.colorScheme.primary)'''
+privacy_tile = '''        MoreTile("leaf", "سياسة الخصوصية", "اعرف ما يحفظه أثر على جهازك وكيفية حذفه") {
             val privacyIntent = Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("https://ahmadgamal2077-ux.github.io/-/privacy/")
@@ -72,8 +71,8 @@ privacy_patch=about_card_anchor + '''
 '''
 if 'MoreTile("leaf", "سياسة الخصوصية"' not in u:
     if about_card_anchor not in u:
-        raise SystemExit("Could not find the More screen about-card anchor to add the privacy policy link.")
-    u = u.replace(about_card_anchor, privacy_patch, 1)
+        raise SystemExit("Could not find the complete More screen about-card anchor.")
+    u = u.replace(about_card_anchor, privacy_tile + about_card_anchor, 1)
 
 
 old_delete = '''                        scope.launch {
