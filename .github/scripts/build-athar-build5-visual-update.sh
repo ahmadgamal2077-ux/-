@@ -329,11 +329,6 @@ stat -c '%n %s bytes' "$W/release/athar-1.4.2-build9-chrome-privacy.apk" | tee "
  cat "$W/diagnostics/badging.txt"
  echo "- Signed Android App Bundle available: release/athar-1.4.2-build9-chrome-privacy.aab"
 } >> "$GITHUB_STEP_SUMMARY"
-; then
-  echo "::error::The uploaded source archive contains private signing material and will not be unpacked."
-  exit 32
-fi
-tar -xzf "$ARCHIVE" -C "$W"
 # Install the approved new Athar launcher artwork from the repository.
 LAUNCHER_ICON="$W/.github/scripts/assets/athar_launcher_foreground.webp"
 if [[ ! -s "$LAUNCHER_ICON" ]]; then
