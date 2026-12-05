@@ -137,6 +137,7 @@ tar -czf "$W/athar-1.4.2-build7-source.tar.gz" -C "$W" athar_android
 (
  cd "$A"
  python3 scripts/verify_source.py
+ # Build both direct-install APK and Google Play App Bundle.
  gradle --no-daemon clean testDebugUnitTest lintDebug assembleRelease bundleRelease
 )
 APK="$A/app/build/outputs/apk/release/app-release.apk"
