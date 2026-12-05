@@ -1,4 +1,4 @@
-name: Athar Build 5 visual update — 1.4.2 APK
+name: Athar 1.4.2 Build 7 — APK and Google Play AAB
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build signed 1.4.2 Build 6 from supplied Build 5
+    name: Build signed APK and AAB 1.4.2 Build 7
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -66,13 +66,14 @@ jobs:
       - name: Build, test, sign and verify
         run: bash "$GITHUB_WORKSPACE/.github/scripts/build-athar-build5-visual-update.sh"
 
-      - name: Upload signed APK, source and reports
+      - name: Upload signed APK, AAB, source and reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: athar-1.4.2-build7-with-new-icon
+          name: athar-1.4.2-build7-with-new-icon-and-aab
           path: |
             release/athar-1.4.2-build7-with-new-icon.apk
+            release/athar-1.4.2-build7-with-new-icon.aab
             athar-1.4.2-build7-source.tar.gz
             diagnostics/
             athar_android/app/build/reports/
