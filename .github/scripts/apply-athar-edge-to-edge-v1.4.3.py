@@ -108,6 +108,37 @@ ui = replace_once(
     "keep profile content in safe drawing area",
 )
 
+# Remove TasbihScreen's duplicate cropped background. The app-level parent
+# already paints the same dedicated photo edge-to-edge; drawing it again inside
+# the inset content area caused the tasbih artwork to restart below the status bar.
+tasbih_path = ui_path
+ui = tasbih_path.read_text(encoding="utf-8")
+old_tasbih_background = """    Box(Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(AtharArtwork.tasbihBackground()),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xAA062B23), Color(0x55082F25), Color(0xCC06251F)))))
+        Column(
+"""
+new_tasbih_background = """    Box(Modifier.fillMaxSize()) {
+        Column(
+"""
+ui = replace_once(ui, old_tasbih_background, new_tasbih_background, "remove duplicate tasbih background")
+
+# Apply the tasbih readability gradient to the root full-bleed canvas, not to
+# the inset foreground composable, so the gradient also covers the system bars.
+old_overlay = """                        Box(Modifier.fillMaxSize().background(Color(0x16051D16)))
+"""
+new_overlay = """                        if (page == "tasbih") {
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xAA062B23), Color(0x55082F25), Color(0xCC06251F)))))
+                        } else {
+                            Box(Modifier.fillMaxSize().background(Color(0x16051D16)))
+                        }
+"""
+ui = replace_once(ui, old_overlay, new_overlay, "extend tasbih overlay behind system bars")
 ui_path.write_text(ui, encoding="utf-8")
 
 # Extend the source verifier so a future edit cannot silently restore ivory bars.
