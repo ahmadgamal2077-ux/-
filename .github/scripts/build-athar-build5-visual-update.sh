@@ -62,11 +62,16 @@ about_card_anchor = '''        Card(shape = RoundedCornerShape(22.dp), colors = 
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("أثــر", fontSize = 24.sp, fontWeight = FontWeight.Light, color = MaterialTheme.colorScheme.primary)'''
 privacy_tile = '''        MoreTile("leaf", "سياسة الخصوصية", "اعرف ما يحفظه أثر على جهازك وكيفية حذفه") {
-            val privacyIntent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://ahmadgamal2077-ux.github.io/-/privacy/")
-            )
-            runCatching { context.startActivity(privacyIntent) }
+            val privacyUri = Uri.parse("https://ahmadgamal2077-ux.github.io/-/privacy/")
+            val chromeIntent = Intent(Intent.ACTION_VIEW, privacyUri).apply {
+                setPackage("com.android.chrome")
+            }
+            val browserIntent = if (chromeIntent.resolveActivity(context.packageManager) != null) {
+                chromeIntent
+            } else {
+                Intent(Intent.ACTION_VIEW, privacyUri)
+            }
+            runCatching { context.startActivity(browserIntent) }
         }
 '''
 if 'MoreTile("leaf", "سياسة الخصوصية"' not in u:
@@ -122,13 +127,13 @@ if "val wasActiveProfile = activeProfile?.id == profile.id" not in u:
 ui_path.write_text(u, encoding="utf-8")
 
 v = verify_path.read_text(encoding="utf-8")
-v = v.replace('"versionCode = 7" in build', '"versionCode = 8" in build')
-v = v.replace("upgrade-safe versionCode 7", "upgrade-safe versionCode 8")
+v = v.replace('"versionCode = 8" in build', '"versionCode = 9" in build')
+v = v.replace("upgrade-safe versionCode 9", "upgrade-safe versionCode 9")
 anchor = "ui_text = (ROOT / 'app/src/main/java/com/ahmad/athar/ui/AtharApp.kt').read_text(encoding='utf-8')\n"
 if "Privacy policy is linked from inside the app" not in v:
     if anchor not in v:
         raise SystemExit("Could not find source verifier UI text anchor.")
-    v = v.replace(anchor, anchor + "check('https://ahmadgamal2077-ux.github.io/-/privacy/' in ui_text and 'Intent.ACTION_VIEW' in ui_text, 'Privacy policy is linked from inside the app')\ncheck('lastSection(profile.id)' in ui_text and 'lastDhikr(profile.id)' in ui_text, 'Deleting a profile also clears its saved reading-position preferences')\n", 1)
+    v = v.replace(anchor, anchor + "check('https://ahmadgamal2077-ux.github.io/-/privacy/' in ui_text and 'Intent.ACTION_VIEW' in ui_text and 'setPackage("com.android.chrome")' in ui_text, 'Privacy policy opens in Chrome when available')\ncheck('lastSection(profile.id)' in ui_text and 'lastDhikr(profile.id)' in ui_text, 'Deleting a profile also clears its saved reading-position preferences')\n", 1)
 verify_path.write_text(v, encoding="utf-8")
 print("PASS: in-app privacy link, deletion cleanup, and privacy verification checks applied.")
 PY
@@ -176,28 +181,30 @@ g = gradle.read_text(encoding="utf-8")
 if 'versionName = "1.4.0"' not in g:
     raise SystemExit("The supplied source archive is not based on Athar 1.4.0.")
 m = re.search(r"versionCode\s*=\s*(\d+)", g)
-if not m or int(m.group(1)) not in (5, 6, 7, 8):
-    raise SystemExit("Unexpected base versionCode; expected 5, 6, 7 or 8.")
+if not m or int(m.group(1)) not in (5, 6, 7, 8, 9):
+    raise SystemExit("Unexpected base versionCode; expected 5, 6, 7, 8 or 9.")
 g = g.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
-g = re.sub(r"versionCode\s*=\s*\d+", "versionCode = 8", g, count=1)
+g = re.sub(r"versionCode\s*=\s*\d+", "versionCode = 9", g, count=1)
 gradle.write_text(g, encoding="utf-8")
 
 v = verifier.read_text(encoding="utf-8")
 v = v.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
 v = v.replace('versionName=1.4.0', 'versionName=1.4.2')
 v = v.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
-v = v.replace("versionCode = 5", "versionCode = 8")
-v = v.replace("versionCode = 6", "versionCode = 8")
-v = v.replace("versionCode = 7", "versionCode = 8")
-v = v.replace("upgrade-safe versionCode 5", "upgrade-safe versionCode 8")
-v = v.replace("upgrade-safe versionCode 6", "upgrade-safe versionCode 8")
-v = v.replace("upgrade-safe versionCode 7", "upgrade-safe versionCode 8")
+v = v.replace("versionCode = 5", "versionCode = 9")
+v = v.replace("versionCode = 6", "versionCode = 9")
+v = v.replace("versionCode = 7", "versionCode = 9")
+v = v.replace("versionCode = 8", "versionCode = 9")
+v = v.replace("upgrade-safe versionCode 5", "upgrade-safe versionCode 9")
+v = v.replace("upgrade-safe versionCode 6", "upgrade-safe versionCode 9")
+v = v.replace("upgrade-safe versionCode 7", "upgrade-safe versionCode 9")
+v = v.replace("upgrade-safe versionCode 9", "upgrade-safe versionCode 9")
 verifier.write_text(v, encoding="utf-8")
 
 u = ui.read_text(encoding="utf-8")
 u = u.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
 ui.write_text(u, encoding="utf-8")
-print("PASS: Athar base promoted to versionName 1.4.2 / versionCode 8.")
+print("PASS: Athar base promoted to versionName 1.4.2 / versionCode 9.")
 PY
 
 python3 - "$A/app/src/main/res" <<'PY'
@@ -223,7 +230,11 @@ for name in names:
 print(f"PASS: all {len(names)} approved artwork files are complete WebP images.")
 PY
 
-tar -czf "$W/athar-1.4.2-build8-source.tar.gz" -C "$W" athar_android
+tar -czf "$W/athar-1.4.2-build9-source.tar.gz" \
+  --exclude='athar_android/app/athar-release-key.jks' \
+  --exclude='athar_android/keystore.properties' \
+  -C "$W" athar_android
+if tar -tzf "$W/athar-1.4.2-build9-source.tar.gz" | grep -Eq '^athar_android/(app/athar-release-key\.jks|keystore\.properties)
 (
  cd "$A"
  python3 scripts/verify_source.py
@@ -238,28 +249,71 @@ unzip -tqq "$AAB"
 jarsigner -verify "$AAB" > "$W/diagnostics/aab-jarsigner.txt"
 keytool -printcert -jarfile "$AAB" | tee "$W/diagnostics/aab-certificate.txt"
 grep -qi '74:AE:A5:A8:6A:CD:A6:14:BF:6C:1C:07:3B:42:37:44:22:F1:E1:0E:27:33:52:FD:F5:87:D3:EB:1A:94:AB:C5' "$W/diagnostics/aab-certificate.txt"
-cp "$AAB" "$W/release/athar-1.4.2-build8-with-privacy-policy.aab"
+cp "$AAB" "$W/release/athar-1.4.2-build9-chrome-privacy.aab"
 "$T/zipalign" -c -v 4 "$APK" > "$W/diagnostics/zipalign.txt"
 "$T/apksigner" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 37 "$APK" | tee "$W/diagnostics/signature.txt"
 "$T/aapt" dump badging "$APK" | tee "$W/diagnostics/badging.txt"
 "$T/aapt" dump permissions "$APK" | tee "$W/diagnostics/permissions.txt"
-grep -q "name='com.ahmad.athar' versionCode='8' versionName='1.4.2'" "$W/diagnostics/badging.txt"
+grep -q "name='com.ahmad.athar' versionCode='9' versionName='1.4.2'" "$W/diagnostics/badging.txt"
 grep -q '74aea5a86acda614bf6c1c073b42374422f1e10e273352fdf587d3eb1a94abc5' "$W/diagnostics/signature.txt"
 if grep -q 'android.permission.INTERNET' "$W/diagnostics/permissions.txt"; then
  echo "::error::Unexpected INTERNET permission."
  exit 1
 fi
-cp "$APK" "$W/release/athar-1.4.2-build8-with-privacy-policy.apk"
-sha256sum "$W/release/athar-1.4.2-build8-with-privacy-policy.apk" | tee "$W/diagnostics/sha256.txt"
-stat -c '%n %s bytes' "$W/release/athar-1.4.2-build8-with-privacy-policy.apk" | tee "$W/diagnostics/size.txt"
+cp "$APK" "$W/release/athar-1.4.2-build9-chrome-privacy.apk"
+sha256sum "$W/release/athar-1.4.2-build9-chrome-privacy.apk" | tee "$W/diagnostics/sha256.txt"
+stat -c '%n %s bytes' "$W/release/athar-1.4.2-build9-chrome-privacy.apk" | tee "$W/diagnostics/size.txt"
 {
- echo "## Athar 1.4.2 Build 8 — based on supplied Build 5"
- echo "- Package: com.ahmad.athar / versionName 1.4.2 / versionCode 8."
+ echo "## Athar 1.4.2 Build 9 — based on supplied Build 5"
+ echo "- Package: com.ahmad.athar / versionName 1.4.2 / versionCode 9."
  echo "- All 4 backgrounds, 13 requested icons and the new launcher icon validated; privacy URL is linked in-app."
  echo "- Unit tests, lint, APK and AAB release assembly, AAB signature, zipalign and permanent signing certificate verified."
  echo "- No INTERNET permission."
  cat "$W/diagnostics/size.txt"
  cat "$W/diagnostics/sha256.txt"
  cat "$W/diagnostics/badging.txt"
- echo "- Signed Android App Bundle available: release/athar-1.4.2-build8-with-privacy-policy.aab"
+ echo "- Signed Android App Bundle available: release/athar-1.4.2-build9-chrome-privacy.aab"
+} >> "$GITHUB_STEP_SUMMARY"
+; then
+  echo "::error::Refusing to upload source archive containing signing material."
+  exit 33
+fi
+(
+ cd "$A"
+ python3 scripts/verify_source.py
+ # Build both direct-install APK and Google Play App Bundle.
+ gradle --no-daemon clean testDebugUnitTest lintDebug assembleRelease bundleRelease
+)
+APK="$A/app/build/outputs/apk/release/app-release.apk"
+AAB="$A/app/build/outputs/bundle/release/app-release.aab"
+test -s "$APK"
+test -s "$AAB"
+unzip -tqq "$AAB"
+jarsigner -verify "$AAB" > "$W/diagnostics/aab-jarsigner.txt"
+keytool -printcert -jarfile "$AAB" | tee "$W/diagnostics/aab-certificate.txt"
+grep -qi '74:AE:A5:A8:6A:CD:A6:14:BF:6C:1C:07:3B:42:37:44:22:F1:E1:0E:27:33:52:FD:F5:87:D3:EB:1A:94:AB:C5' "$W/diagnostics/aab-certificate.txt"
+cp "$AAB" "$W/release/athar-1.4.2-build9-chrome-privacy.aab"
+"$T/zipalign" -c -v 4 "$APK" > "$W/diagnostics/zipalign.txt"
+"$T/apksigner" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 37 "$APK" | tee "$W/diagnostics/signature.txt"
+"$T/aapt" dump badging "$APK" | tee "$W/diagnostics/badging.txt"
+"$T/aapt" dump permissions "$APK" | tee "$W/diagnostics/permissions.txt"
+grep -q "name='com.ahmad.athar' versionCode='9' versionName='1.4.2'" "$W/diagnostics/badging.txt"
+grep -q '74aea5a86acda614bf6c1c073b42374422f1e10e273352fdf587d3eb1a94abc5' "$W/diagnostics/signature.txt"
+if grep -q 'android.permission.INTERNET' "$W/diagnostics/permissions.txt"; then
+ echo "::error::Unexpected INTERNET permission."
+ exit 1
+fi
+cp "$APK" "$W/release/athar-1.4.2-build9-chrome-privacy.apk"
+sha256sum "$W/release/athar-1.4.2-build9-chrome-privacy.apk" | tee "$W/diagnostics/sha256.txt"
+stat -c '%n %s bytes' "$W/release/athar-1.4.2-build9-chrome-privacy.apk" | tee "$W/diagnostics/size.txt"
+{
+ echo "## Athar 1.4.2 Build 9 — based on supplied Build 5"
+ echo "- Package: com.ahmad.athar / versionName 1.4.2 / versionCode 9."
+ echo "- All 4 backgrounds, 13 requested icons and the new launcher icon validated; privacy URL is linked in-app."
+ echo "- Unit tests, lint, APK and AAB release assembly, AAB signature, zipalign and permanent signing certificate verified."
+ echo "- No INTERNET permission."
+ cat "$W/diagnostics/size.txt"
+ cat "$W/diagnostics/sha256.txt"
+ cat "$W/diagnostics/badging.txt"
+ echo "- Signed Android App Bundle available: release/athar-1.4.2-build9-chrome-privacy.aab"
 } >> "$GITHUB_STEP_SUMMARY"
