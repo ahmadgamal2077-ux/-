@@ -1,4 +1,4 @@
-name: Athar 1.4.3 Build 10 — APK and Google Play AAB
+name: Athar 1.4.3 Build 10 — edge-to-edge APK and Google Play AAB
 
 on:
   workflow_dispatch:
@@ -72,10 +72,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: athar-1.4.3-build10-chrome-privacy-and-aab
+          name: athar-1.4.3-build10-edge-to-edge
           path: |
-            release/athar-1.4.3-build10-chrome-privacy.apk
-            release/athar-1.4.3-build10-chrome-privacy.aab
+            release/athar-1.4.3-build10-edge-to-edge.apk
+            release/athar-1.4.3-build10-edge-to-edge.aab
             athar-1.4.3-build10-source.tar.gz
             diagnostics/
             athar_android/app/build/reports/
