@@ -10,7 +10,13 @@ if [[ ! -s "$ARCHIVE" ]]; then
   echo "::error::Upload build-input/athar-1.4.0-user-artwork-source.tar.gz to this branch to provide the approved user artwork source."
   exit 20
 fi
-if tar -tzf "$ARCHIVE" | grep -Eiq '(^|/)(athar-release-key[.]jks|keystore[.]properties|[^/]+[.](jks|keystore|p12|pfx))$|(^|/)[^/]*private[^/]*[.]pem# Install the approved new Athar launcher artwork from the repository.
+if tar -tzf "$ARCHIVE" | grep -Eiq '(^|/)(athar-release-key[.]jks|keystore[.]properties|[^/]+[.](jks|keystore|p12|pfx))$|(^|/)[^/]*private[^/]*[.]pem$'; then
+  echo "::error::The uploaded source archive contains private signing material and will not be unpacked."
+  exit 32
+fi
+tar -xzf "$ARCHIVE" -C "$W"
+
+# Install the approved new Athar launcher artwork from the repository.
 LAUNCHER_ICON="$W/.github/scripts/assets/athar_launcher_foreground.webp"
 if [[ ! -s "$LAUNCHER_ICON" ]]; then
   echo "::error::The new Athar launcher artwork is missing."
