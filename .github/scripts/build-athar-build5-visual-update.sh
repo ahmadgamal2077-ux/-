@@ -11,6 +11,25 @@ if [[ ! -s "$ARCHIVE" ]]; then
   exit 20
 fi
 tar -xzf "$ARCHIVE" -C "$W"
+# Install the approved new Athar launcher artwork from the repository.
+LAUNCHER_ICON="$W/.github/scripts/assets/athar_launcher_foreground.webp"
+if [[ ! -s "$LAUNCHER_ICON" ]]; then
+  echo "::error::The new Athar launcher artwork is missing."
+  exit 22
+fi
+install -m 644 "$LAUNCHER_ICON" "$A/app/src/main/res/drawable/athar_launcher_foreground.webp"
+python3 - "$A/app/src/main/res/drawable/athar_launcher_foreground.webp" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+data = p.read_bytes()
+if len(data) < 16 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+    raise SystemExit("The new launcher icon is not a valid WebP image.")
+if int.from_bytes(data[4:8], "little") + 8 != len(data):
+    raise SystemExit("The new launcher icon is truncated.")
+print(f"PASS: new Athar launcher icon installed ({len(data)} bytes).")
+PY
+
 # Repair the share-message newline in the supplied UI source before Kotlin compilation.
 python3 - "$A/app/src/main/java/com/ahmad/athar/ui/AtharApp.kt" <<'PY'
 from pathlib import Path
@@ -69,25 +88,26 @@ g = gradle.read_text(encoding="utf-8")
 if 'versionName = "1.4.0"' not in g:
     raise SystemExit("The supplied source archive is not based on Athar 1.4.0.")
 m = re.search(r"versionCode\s*=\s*(\d+)", g)
-if not m or int(m.group(1)) not in (5, 6):
-    raise SystemExit("Unexpected Build 5 base versionCode; expected 5 or 6.")
+if not m or int(m.group(1)) not in (5, 6, 7):
+    raise SystemExit("Unexpected base versionCode; expected 5, 6 or 7.")
 g = g.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
-if int(m.group(1)) == 5:
-    g = re.sub(r"versionCode\s*=\s*5", "versionCode = 6", g, count=1)
+g = re.sub(r"versionCode\s*=\s*\d+", "versionCode = 7", g, count=1)
 gradle.write_text(g, encoding="utf-8")
 
 v = verifier.read_text(encoding="utf-8")
 v = v.replace('versionName = "1.4.0"', 'versionName = "1.4.2"')
 v = v.replace('versionName=1.4.0', 'versionName=1.4.2')
 v = v.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
-v = v.replace("versionCode = 5", "versionCode = 6")
-v = v.replace("upgrade-safe versionCode 5", "upgrade-safe versionCode 6")
+v = v.replace("versionCode = 5", "versionCode = 7")
+v = v.replace("versionCode = 6", "versionCode = 7")
+v = v.replace("upgrade-safe versionCode 5", "upgrade-safe versionCode 7")
+v = v.replace("upgrade-safe versionCode 6", "upgrade-safe versionCode 7")
 verifier.write_text(v, encoding="utf-8")
 
 u = ui.read_text(encoding="utf-8")
 u = u.replace('"الإصدار 1.4.0"', '"الإصدار 1.4.2"')
 ui.write_text(u, encoding="utf-8")
-print("PASS: Build 5 base promoted to versionName 1.4.2 / versionCode 6.")
+print("PASS: Athar base promoted to versionName 1.4.2 / versionCode 7.")
 PY
 
 python3 - "$A/app/src/main/res" <<'PY'
@@ -113,7 +133,7 @@ for name in names:
 print(f"PASS: all {len(names)} approved artwork files are complete WebP images.")
 PY
 
-tar -czf "$W/athar-1.4.2-build6-source.tar.gz" -C "$W" athar_android
+tar -czf "$W/athar-1.4.2-build7-source.tar.gz" -C "$W" athar_android
 (
  cd "$A"
  python3 scripts/verify_source.py
@@ -125,19 +145,19 @@ test -s "$APK"
 "$T/apksigner" verify --verbose --print-certs --min-sdk-version 26 --max-sdk-version 37 "$APK" | tee "$W/diagnostics/signature.txt"
 "$T/aapt" dump badging "$APK" | tee "$W/diagnostics/badging.txt"
 "$T/aapt" dump permissions "$APK" | tee "$W/diagnostics/permissions.txt"
-grep -q "name='com.ahmad.athar' versionCode='6' versionName='1.4.2'" "$W/diagnostics/badging.txt"
+grep -q "name='com.ahmad.athar' versionCode='7' versionName='1.4.2'" "$W/diagnostics/badging.txt"
 grep -q '74aea5a86acda614bf6c1c073b42374422f1e10e273352fdf587d3eb1a94abc5' "$W/diagnostics/signature.txt"
 if grep -q 'android.permission.INTERNET' "$W/diagnostics/permissions.txt"; then
  echo "::error::Unexpected INTERNET permission."
  exit 1
 fi
-cp "$APK" "$W/release/athar-1.4.2-build6-from-build5.apk"
-sha256sum "$W/release/athar-1.4.2-build6-from-build5.apk" | tee "$W/diagnostics/sha256.txt"
-stat -c '%n %s bytes' "$W/release/athar-1.4.2-build6-from-build5.apk" | tee "$W/diagnostics/size.txt"
+cp "$APK" "$W/release/athar-1.4.2-build7-with-new-icon.apk"
+sha256sum "$W/release/athar-1.4.2-build7-with-new-icon.apk" | tee "$W/diagnostics/sha256.txt"
+stat -c '%n %s bytes' "$W/release/athar-1.4.2-build7-with-new-icon.apk" | tee "$W/diagnostics/size.txt"
 {
- echo "## Athar 1.4.2 Build 6 — based on supplied Build 5"
- echo "- Package: com.ahmad.athar / versionName 1.4.2 / versionCode 6."
- echo "- All 4 backgrounds and 13 requested icons validated."
+ echo "## Athar 1.4.2 Build 7 — based on supplied Build 5"
+ echo "- Package: com.ahmad.athar / versionName 1.4.2 / versionCode 7."
+ echo "- All 4 backgrounds, 13 requested icons and the new launcher icon validated."
  echo "- Unit tests, lint, Release assembly, zipalign and permanent signing certificate verified."
  echo "- No INTERNET permission."
  cat "$W/diagnostics/size.txt"
