@@ -234,7 +234,10 @@ tar -czf "$W/athar-1.4.2-build9-source.tar.gz" \
   --exclude='athar_android/app/athar-release-key.jks' \
   --exclude='athar_android/keystore.properties' \
   -C "$W" athar_android
-if tar -tzf "$W/athar-1.4.2-build9-source.tar.gz" | grep -Eq '^athar_android/(app/athar-release-key\.jks|keystore\.properties)
+if tar -tzf "$W/athar-1.4.2-build9-source.tar.gz" | grep -Eq '^athar_android/(app/athar-release-key\\.jks|keystore\\.properties)$'; then
+  echo "::error::Refusing to upload source archive containing signing material."
+  exit 33
+fi
 (
  cd "$A"
  python3 scripts/verify_source.py
