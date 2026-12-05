@@ -7,6 +7,7 @@ on:
     paths:
       - "build-input/athar-1.4.0-user-artwork-source.tar.gz"
       - ".github/scripts/build-athar-build5-visual-update.sh"
+      - ".github/workflows/build-athar-build5-visual-update.yml"
 
 permissions:
   contents: read
