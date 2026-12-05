@@ -70,10 +70,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: athar-1.4.2-build6-from-build5
+          name: athar-1.4.2-build7-with-new-icon
           path: |
-            release/athar-1.4.2-build6-from-build5.apk
-            athar-1.4.2-build6-source.tar.gz
+            release/athar-1.4.2-build7-with-new-icon.apk
+            athar-1.4.2-build7-source.tar.gz
             diagnostics/
             athar_android/app/build/reports/
           if-no-files-found: warn
