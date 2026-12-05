@@ -6,12 +6,12 @@ on:
     branches: ["athar/edge-to-edge-1.4.3"]
     paths:
       - "build-input/athar-1.4.0-user-artwork-source.tar.gz"
-      - ".github/scripts/build-athar-edge-to-edge-1.4.3.sh"
-      - ".github/workflows/build-athar-edge-to-edge-1.4.3.yml"
+      - ".github/scripts/build-athar-build5-visual-update.sh"
+      - ".github/scripts/apply-athar-edge-to-edge-v1.4.3.py"
+      - ".github/workflows/build-athar-build5-visual-update.yml"
 
 permissions:
   contents: read
-  actions: write
 
 concurrency:
   group: athar-edge-to-edge-1.4.3
@@ -66,7 +66,7 @@ jobs:
         run: yes | sdkmanager --licenses || true
 
       - name: Build, test, sign and verify
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/build-athar-edge-to-edge-1.4.3.sh"
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/build-athar-build5-visual-update.sh"
 
       - name: Upload signed APK, AAB, source and reports
         if: always()
