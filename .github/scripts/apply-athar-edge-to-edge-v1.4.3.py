@@ -112,14 +112,14 @@ ui_path.write_text(ui, encoding="utf-8")
 
 gradle_path = root / "app/build.gradle.kts"
 gradle = gradle_path.read_text(encoding="utf-8")
-gradle = replace_once(gradle, 'versionCode = (?:9|10)', 'versionCode = 10', "version code 10")
+gradle = replace_once(gradle, 'versionCode = 9', 'versionCode = 10', "version code 10")
 gradle = replace_once(gradle, 'versionName = "1.4.2"', 'versionName = "1.4.3"', "version name 1.4.3")
 gradle_path.write_text(gradle, encoding="utf-8")
 
 verifier_path = root / "scripts/verify_source.py"
 verifier = verifier_path.read_text(encoding="utf-8")
 verifier, n1 = re.subn(
-    r"^check\('versionCode = 9' in build and 'versionName = \"1\.4\.(?:2|3)\"' in build,.*$",
+    r"^check\('versionCode = (?:9|10)' in build and 'versionName = \"1\.4\.(?:2|3)\"' in build,.*$",
     "check('versionCode = 10' in build and 'versionName = \"1.4.3\"' in build, 'Package metadata is version 1.4.3 with upgrade-safe versionCode 10')",
     verifier, count=1, flags=re.M)
 if n1 != 1:
