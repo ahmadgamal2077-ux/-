@@ -1,29 +1,29 @@
-name: Athar 1.4.2 Build 9 — APK and Google Play AAB
+name: Athar 1.4.3 Build 10 — APK and Google Play AAB
 
 on:
   workflow_dispatch:
   push:
-    branches: ["athar/build5-visual-update"]
+    branches: ["athar/edge-to-edge-1.4.3"]
     paths:
       - "build-input/athar-1.4.0-user-artwork-source.tar.gz"
-      - ".github/scripts/build-athar-build5-visual-update.sh"
-      - ".github/workflows/build-athar-build5-visual-update.yml"
+      - ".github/scripts/build-athar-edge-to-edge-1.4.3.sh"
+      - ".github/workflows/build-athar-edge-to-edge-1.4.3.yml"
 
 permissions:
   contents: read
   actions: write
 
 concurrency:
-  group: athar-build5-visual-update
+  group: athar-edge-to-edge-1.4.3
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build signed APK and AAB 1.4.2 Build 9
+    name: Build signed APK and AAB 1.4.3 Build 10
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout Build 5 update branch
+      - name: Checkout Athar 1.4.3 edge-to-edge branch
         uses: actions/checkout@v6
 
       - name: Restore permanent Athar release key
@@ -65,34 +65,18 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses || true
 
-      - name: Remove prior Athar artifacts that may contain signing materials
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          while true; do
-            artifact_ids="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name | startswith("athar-")) | .id')"
-            [[ -n "$artifact_ids" ]] || break
-            while IFS= read -r artifact_id; do
-              [[ -n "$artifact_id" ]] || continue
-              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id"
-              echo "Deleted prior Athar artifact $artifact_id"
-            done <<< "$artifact_ids"
-          done
-
       - name: Build, test, sign and verify
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/build-athar-build5-visual-update.sh"
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/build-athar-edge-to-edge-1.4.3.sh"
 
       - name: Upload signed APK, AAB, source and reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: athar-1.4.2-build9-chrome-privacy-and-aab
+          name: athar-1.4.3-build10-chrome-privacy-and-aab
           path: |
-            release/athar-1.4.2-build9-chrome-privacy.apk
-            release/athar-1.4.2-build9-chrome-privacy.aab
-            athar-1.4.2-build9-source.tar.gz
+            release/athar-1.4.3-build10-chrome-privacy.apk
+            release/athar-1.4.3-build10-chrome-privacy.aab
+            athar-1.4.3-build10-source.tar.gz
             diagnostics/
             athar_android/app/build/reports/
           if-no-files-found: warn
