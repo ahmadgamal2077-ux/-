@@ -71,11 +71,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name | startswith("athar-")) | .id' |
-          while IFS= read -r artifact_id; do
-            [[ -n "$artifact_id" ]] || continue
-            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id"
-            echo "Deleted prior Athar artifact $artifact_id"
+          while true; do
+            artifact_ids="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name | startswith("athar-")) | .id')"
+            [[ -n "$artifact_ids" ]] || break
+            while IFS= read -r artifact_id; do
+              [[ -n "$artifact_id" ]] || continue
+              gh api --method DELETE "repos/\${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id"
+              echo "Deleted prior Athar artifact $artifact_id"
+            done <<< "$artifact_ids"
           done
 
       - name: Build, test, sign and verify
