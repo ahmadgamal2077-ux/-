@@ -290,10 +290,6 @@ stat -c '%n %s bytes' "$W/release/athar-1.4.2-build9-chrome-privacy.apk" | tee "
  cat "$W/diagnostics/badging.txt"
  echo "- Signed Android App Bundle available: release/athar-1.4.2-build9-chrome-privacy.aab"
 } >> "$GITHUB_STEP_SUMMARY"
-; then
-  echo "::error::Refusing to upload source archive containing signing material."
-  exit 33
-fi
 (
  cd "$A"
  python3 scripts/verify_source.py
